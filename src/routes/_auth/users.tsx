@@ -321,6 +321,7 @@ function UsersPage() {
   const { deshabilitar, usuario } = Route.useSearch()
   const handledReturnUserId = useRef<string | null>(null)
   const [highlightedUserId, setHighlightedUserId] = useState<number | null>(null)
+  const [enableTarget, setEnableTarget] = useState<User | null>(null)
 
   useEffect(() => {
     const fetchUsers = async () => {
@@ -463,7 +464,7 @@ function UsersPage() {
         item.id === response.user.id ? response.user : item
       ))
       toast.success(response.message || 'Usuario habilitado correctamente.')
-      toast.info('La habilitación no recupera sus roles de chair; volvé a asignarlos si corresponde.')
+      setEnableTarget(null)
     } catch (err) {
       console.error('Error enabling user:', err)
       toast.error(getRequestErrorMessage(err, 'No se pudo habilitar al usuario.'))
@@ -761,7 +762,7 @@ function UsersPage() {
                         isUpdating={updatingUserId === listedUser.id}
                         isHighlighted={highlightedUserId === listedUser.id}
                         onDisable={() => void checkBeforeDisable(listedUser)}
-                        onEnable={() => void handleEnable(listedUser)}
+                        onEnable={() => setEnableTarget(listedUser)}
                       />
                     ))}
                   </tbody>
@@ -777,7 +778,7 @@ function UsersPage() {
                     isUpdating={updatingUserId === listedUser.id}
                     isHighlighted={highlightedUserId === listedUser.id}
                     onDisable={() => void checkBeforeDisable(listedUser)}
-                    onEnable={() => void handleEnable(listedUser)}
+                    onEnable={() => setEnableTarget(listedUser)}
                   />
                 ))}
               </div>
@@ -1073,6 +1074,50 @@ function UsersPage() {
         </DialogContent>
       </Dialog>
 
+      {/* Grupo 3 (2026): confirmación para habilitar (incluye el aviso de que no recupera sus roles) */}
+      <Dialog
+        open={enableTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && updatingUserId === null) setEnableTarget(null)
+        }}
+      >
+        <DialogContent className="w-[calc(100vw-1.5rem)] p-4 sm:max-w-md sm:p-6">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-base leading-snug sm:text-lg">
+              ¿Habilitar la cuenta de {enableTarget?.full_name}? ({enableTarget?.email})
+            </DialogTitle>
+            <DialogDescription>
+              Va a poder volver a iniciar sesión.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-700" />
+            <p>
+              La habilitación no recupera sus roles de chair; volvé a asignarlos si corresponde.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setEnableTarget(null)}
+              disabled={updatingUserId !== null}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              onClick={() => enableTarget && void handleEnable(enableTarget)}
+              disabled={updatingUserId !== null}
+              className="bg-emerald-600 text-white hover:bg-emerald-700"
+            >
+              {enableTarget && updatingUserId === enableTarget.id
+                ? 'Habilitando...'
+                : 'Habilitar'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
