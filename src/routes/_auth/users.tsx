@@ -36,9 +36,13 @@ import { useAuth } from '@/contexts/AuthContext'
 import { toast } from 'sonner'
 
 export const Route = createFileRoute('/_auth/users')({
-  validateSearch: (search: Record<string, unknown>) => ({
+  validateSearch: (search: Record<string, unknown>): { deshabilitar?: string; usuario?: string } => ({
     deshabilitar: typeof search.deshabilitar === 'string'
       ? search.deshabilitar
+      : undefined,
+    // Grupo 3 (2026): abrir la lista en la página donde está este usuario (ej. desde un reclamo)
+    usuario: typeof search.usuario === 'string' || typeof search.usuario === 'number'
+      ? String(search.usuario)
       : undefined,
   }),
   beforeLoad: ({ context }) => {
@@ -56,6 +60,8 @@ interface DisableDialogState {
 }
 
 type UserStatusFilter = 'all' | 'active' | 'disabled'
+
+const USERS_PAGE_SIZE = 6
 
 function getRequestErrorMessage(error: unknown, fallback: string): string {
   if (axios.isAxiosError(error)) {
@@ -117,14 +123,18 @@ interface UserRowProps {
   user: User
   isCurrentAdmin: boolean
   isUpdating: boolean
+  isHighlighted?: boolean
   onDisable: () => void
   onEnable: () => void
 }
+
+const HIGHLIGHT_CLASS = 'ring-2 ring-inset ring-amber-400 transition-shadow'
 
 function UserRow({
   user,
   isCurrentAdmin,
   isUpdating,
+  isHighlighted = false,
   onDisable,
   onEnable,
 }: UserRowProps) {
@@ -132,7 +142,10 @@ function UserRow({
   const initials = getInitials(user.full_name)
 
   return (
-    <tr className={`border-t ${user.is_active ? 'bg-white' : 'bg-red-50/40'}`}>
+    <tr
+      data-user-id={user.id}
+      className={`border-t ${user.is_active ? 'bg-white' : 'bg-red-50/40'} ${isHighlighted ? HIGHLIGHT_CLASS : ''}`}
+    >
       <td className="px-4 py-3 sm:px-5">
         <div className="flex min-w-56 items-center gap-3">
           <div
@@ -204,6 +217,7 @@ function UserMobileCard({
   user,
   isCurrentAdmin,
   isUpdating,
+  isHighlighted = false,
   onDisable,
   onEnable,
 }: UserRowProps) {
@@ -211,7 +225,7 @@ function UserMobileCard({
   const initials = getInitials(user.full_name)
 
   return (
-    <Card className={`rounded-xl p-3.5 shadow-none ${
+    <Card data-user-id={user.id} className={`rounded-xl p-3.5 shadow-none ${isHighlighted ? HIGHLIGHT_CLASS : ''} ${
       isCurrentAdmin
         ? 'border-indigo-200 bg-white'
         : user.is_active
@@ -304,8 +318,9 @@ function UsersPage() {
   const [isSavingReplacement, setIsSavingReplacement] = useState(false)
   const { user: currentUser } = useAuth()
   const navigate = useNavigate()
-  const { deshabilitar } = Route.useSearch()
+  const { deshabilitar, usuario } = Route.useSearch()
   const handledReturnUserId = useRef<string | null>(null)
+  const [highlightedUserId, setHighlightedUserId] = useState<number | null>(null)
 
   useEffect(() => {
     const fetchUsers = async () => {
@@ -375,6 +390,34 @@ function UsersPage() {
     }
     void checkBeforeDisable(targetUser, true)
   }, [deshabilitar, isLoading, users, navigate])
+
+  // Grupo 3 (2026): ?usuario=<id> abre la lista sin filtros, en la página de ese usuario, y lo resalta
+  useEffect(() => {
+    if (!usuario || isLoading) return
+    void navigate({ to: '/users', search: { usuario: undefined }, replace: true })
+    const index = users.findIndex((candidate) => candidate.id === Number(usuario))
+    if (index === -1) {
+      toast.error('No se encontró el usuario.')
+      return
+    }
+    setSearchQuery('')
+    setStatusFilter('all')
+    setCurrentPage(Math.floor(index / USERS_PAGE_SIZE) + 1)
+    setHighlightedUserId(users[index].id)
+  }, [usuario, isLoading, users, navigate])
+
+  useEffect(() => {
+    if (highlightedUserId === null) return
+    document
+      .querySelectorAll(`[data-user-id="${highlightedUserId}"]`)
+      .forEach((element) => {
+        if ((element as HTMLElement).offsetParent !== null) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        }
+      })
+    const timeout = window.setTimeout(() => setHighlightedUserId(null), 4000)
+    return () => window.clearTimeout(timeout)
+  }, [highlightedUserId])
 
   const handleDisable = async () => {
     if (!dialogState) return
@@ -585,7 +628,7 @@ function UsersPage() {
 
   const activeUsersCount = users.filter((user) => user.is_active).length
   const disabledUsersCount = users.length - activeUsersCount
-  const pageSize = 6
+  const pageSize = USERS_PAGE_SIZE
   const pageCount = Math.max(1, Math.ceil(filteredUsers.length / pageSize))
   const visiblePage = Math.min(currentPage, pageCount)
   const paginatedUsers = filteredUsers.slice(
@@ -716,6 +759,7 @@ function UsersPage() {
                         user={listedUser}
                         isCurrentAdmin={String(listedUser.id) === String(currentUser?.id)}
                         isUpdating={updatingUserId === listedUser.id}
+                        isHighlighted={highlightedUserId === listedUser.id}
                         onDisable={() => void checkBeforeDisable(listedUser)}
                         onEnable={() => void handleEnable(listedUser)}
                       />
@@ -731,6 +775,7 @@ function UsersPage() {
                     user={listedUser}
                     isCurrentAdmin={String(listedUser.id) === String(currentUser?.id)}
                     isUpdating={updatingUserId === listedUser.id}
+                    isHighlighted={highlightedUserId === listedUser.id}
                     onDisable={() => void checkBeforeDisable(listedUser)}
                     onEnable={() => void handleEnable(listedUser)}
                   />
@@ -1027,6 +1072,7 @@ function UsersPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
     </div>
   )
 }

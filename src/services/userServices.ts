@@ -1,4 +1,5 @@
 import { axiosInstance as api } from './api';
+import type { AccountAppeal } from './appealServices';
 
 export interface User {
   id: number;
@@ -158,6 +159,7 @@ export interface Notification {
   article: number | null; // Article ID (foreign key, can be null)
   session: number | null; // Session ID for actionable session notifications
   related_user: number | null;
+  appeal: AccountAppeal | null; // Grupo 3 (2026): reclamo de cuenta deshabilitada
   title: string; // max 100 characters
   message: string;
   type: NotificationType;

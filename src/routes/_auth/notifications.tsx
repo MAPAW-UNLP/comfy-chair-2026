@@ -10,6 +10,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { AlertCircle, Info, Check } from 'lucide-react'
 import { InvitationNotificationActions } from '@/components/reviewer/invitations/InvitationNotificationActions'
 import ResolveSessionChairDialog from '@/components/conference/ResolveSessionChairDialog'
+import { AppealNotificationActions } from '@/components/auth/AppealNotificationActions'
 import { toast } from 'sonner'
 
 export const Route = createFileRoute('/_auth/notifications')({
@@ -329,6 +330,8 @@ function NotificationCard({
             Artículo ID: {notification.article}
           </p>
         )}
+        {/* Grupo 3 (2026): responder o resolver un reclamo de cuenta deshabilitada */}
+        {notification.appeal && <AppealNotificationActions appeal={notification.appeal} />}
         {/* GRUPO 1: aceptar/rechazar si la notificación es de una invitación a revisar */}
         <InvitationNotificationActions notificationId={notification.id} />
       </div>

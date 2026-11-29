@@ -4,6 +4,22 @@ import { axiosInstance as api } from './api'
 
 export type AppealReason = 'motivo' | 'habilitacion' | 'otro'
 
+// Viene anidado en la notificación del admin (notification.appeal)
+export interface AccountAppeal {
+  id: number
+  user_id: number
+  user_email: string
+  user_full_name: string
+  user_is_active: boolean
+  reason: AppealReason
+  reason_label: string
+  message: string
+  created_at: string
+  resolved_at: string | null
+  response: string
+  response_sent_at: string | null
+}
+
 // Público: el usuario deshabilitado no tiene sesión. El appeal_token lo da el login (403).
 export const sendAppeal = async (appealToken: string, reason: AppealReason, message: string) => {
   const response = await api.post<{ message: string; id: number }>('/user/appeal/', {
@@ -11,6 +27,23 @@ export const sendAppeal = async (appealToken: string, reason: AppealReason, mess
     reason,
     message,
   })
+  return response.data
+}
+
+// Admin: responde y el backend envía el email al usuario. También resuelve el reclamo.
+export const respondAppeal = async (appealId: number, responseText: string) => {
+  const response = await api.post<{ id: number; resolved_at: string; response_sent_at: string }>(
+    `/user/appeals/${appealId}/respond/`,
+    { response: responseText }
+  )
+  return response.data
+}
+
+// Admin: marca como resuelto sin enviar email (por ejemplo, si ya lo habilitó).
+export const resolveAppeal = async (appealId: number) => {
+  const response = await api.post<{ id: number; resolved_at: string }>(
+    `/user/appeals/${appealId}/resolve/`
+  )
   return response.data
 }
 
