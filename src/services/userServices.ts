@@ -9,7 +9,15 @@ export interface User {
   role: string;
   deleted:boolean;
   is_active?: boolean;
+  // Grupo 3 (2026): deshabilitación vigente (null si está activo o no tiene motivo cargado)
+  disabled_reason?: string | null;
+  disabled_at?: string | null;
+  disabled_by?: string | null;
 }
+
+// Grupo 3 (2026): mismos límites que el backend
+export const DISABLE_REASON_MIN_LENGTH = 5;
+export const DISABLE_REASON_MAX_LENGTH = 500;
 
 export type ChairSummary = Pick<User, 'id' | 'full_name' | 'email'>;
 
@@ -104,10 +112,12 @@ export const getUserDisableCheck = async (
 
 export const updateUserStatus = async (
   userId: number,
-  isActive: boolean
+  isActive: boolean,
+  reason?: string
 ): Promise<UserStatusResponse> => {
   const response = await api.patch(`/user/${userId}/status/`, {
     is_active: isActive,
+    ...(isActive ? {} : { reason }),
   });
   return response.data;
 }

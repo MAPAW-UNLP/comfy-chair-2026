@@ -4,6 +4,8 @@ import { useEffect, useState, useMemo, useRef } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -22,6 +24,8 @@ import {
 } from '@/components/ui/select'
 import { ChevronLeft, ChevronRight, Loader2, Search, TriangleAlert, UserRoundCheck } from 'lucide-react'
 import {
+  DISABLE_REASON_MAX_LENGTH,
+  DISABLE_REASON_MIN_LENGTH,
   getAllUsers,
   getUserDisableCheck,
   requestChairReplacement,
@@ -126,9 +130,45 @@ interface UserRowProps {
   isHighlighted?: boolean
   onDisable: () => void
   onEnable: () => void
+  onShowReason: () => void
 }
 
 const HIGHLIGHT_CLASS = 'ring-2 ring-inset ring-amber-400 transition-shadow'
+
+// Grupo 3 (2026): motivo de la deshabilitación vigente, para que el admin recuerde por qué
+function getDisableDetail(user: User): string {
+  return [
+    user.disabled_by && `Deshabilitado por ${user.disabled_by}`,
+    user.disabled_at && `el ${new Date(user.disabled_at).toLocaleDateString('es-AR')}`,
+  ].filter(Boolean).join(' ')
+}
+
+function DisableReasonNote({ user, className = '' }: { user: User; className?: string }) {
+  if (user.is_active || !user.disabled_reason) return null
+  const detail = getDisableDetail(user)
+
+  return (
+    <div className={`text-sm ${className}`}>
+      <p className="mb-1 text-xs text-slate-500">Motivo de la deshabilitación</p>
+      <p className="whitespace-pre-wrap break-words text-slate-900">{user.disabled_reason}</p>
+      {detail && <p className="mt-1 text-xs text-slate-500">{detail}</p>}
+    </div>
+  )
+}
+
+// Link chico debajo del estado: abre el motivo sin pasar por "Habilitar"
+function ShowReasonButton({ user, onClick, className = '' }: { user: User; onClick: () => void; className?: string }) {
+  if (user.is_active || !user.disabled_reason) return null
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`block text-xs font-medium text-red-800 underline underline-offset-2 hover:text-red-950 cursor-pointer ${className}`}
+    >
+      Ver motivo
+    </button>
+  )
+}
 
 function UserRow({
   user,
@@ -137,6 +177,7 @@ function UserRow({
   isHighlighted = false,
   onDisable,
   onEnable,
+  onShowReason,
 }: UserRowProps) {
   const [avatarColor] = useState(() => getRandomColor())
   const initials = getInitials(user.full_name)
@@ -180,6 +221,7 @@ function UserRow({
           <span className={`size-1.5 rounded-full ${user.is_active ? 'bg-green-600' : 'bg-red-600'}`} />
           {user.is_active ? 'Activo' : 'Deshabilitado'}
         </span>
+        <ShowReasonButton user={user} onClick={onShowReason} className="mt-1" />
       </td>
       <td className="px-4 py-3 text-right sm:px-5">
         {isCurrentAdmin ? (
@@ -220,6 +262,7 @@ function UserMobileCard({
   isHighlighted = false,
   onDisable,
   onEnable,
+  onShowReason,
 }: UserRowProps) {
   const [avatarColor] = useState(() => getRandomColor())
   const initials = getInitials(user.full_name)
@@ -264,6 +307,7 @@ function UserMobileCard({
           }`} />
           {user.is_active ? 'Activo' : 'Deshabilitado'}
         </span>
+        <ShowReasonButton user={user} onClick={onShowReason} className="text-sm" />
         {isCurrentAdmin && (
           <span className="text-xs font-medium text-indigo-600">
             Cuenta protegida anti-bloqueo
@@ -322,6 +366,12 @@ function UsersPage() {
   const handledReturnUserId = useRef<string | null>(null)
   const [highlightedUserId, setHighlightedUserId] = useState<number | null>(null)
   const [enableTarget, setEnableTarget] = useState<User | null>(null)
+  const [reasonTarget, setReasonTarget] = useState<User | null>(null)
+  const [disableReason, setDisableReason] = useState('')
+  const trimmedDisableReason = disableReason.trim()
+  const isDisableReasonValid =
+    trimmedDisableReason.length >= DISABLE_REASON_MIN_LENGTH &&
+    trimmedDisableReason.length <= DISABLE_REASON_MAX_LENGTH
 
   useEffect(() => {
     const fetchUsers = async () => {
@@ -351,6 +401,7 @@ function UsersPage() {
   ) => {
     setIsCheckingDisable(true)
     setDialogState(null)
+    setDisableReason('')
     setResolvingConflictKey(null)
     setReplacementUserId('')
     try {
@@ -422,9 +473,13 @@ function UsersPage() {
 
   const handleDisable = async () => {
     if (!dialogState) return
+    if (!isDisableReasonValid) {
+      toast.error(`Escribí el motivo (entre ${DISABLE_REASON_MIN_LENGTH} y ${DISABLE_REASON_MAX_LENGTH} caracteres).`)
+      return
+    }
     setUpdatingUserId(dialogState.user.id)
     try {
-      const response = await updateUserStatus(dialogState.user.id, false)
+      const response = await updateUserStatus(dialogState.user.id, false, trimmedDisableReason)
       setUsers((current) => current.map((item) =>
         item.id === response.user.id ? response.user : item
       ))
@@ -763,6 +818,7 @@ function UsersPage() {
                         isHighlighted={highlightedUserId === listedUser.id}
                         onDisable={() => void checkBeforeDisable(listedUser)}
                         onEnable={() => setEnableTarget(listedUser)}
+                        onShowReason={() => setReasonTarget(listedUser)}
                       />
                     ))}
                   </tbody>
@@ -779,6 +835,7 @@ function UsersPage() {
                     isHighlighted={highlightedUserId === listedUser.id}
                     onDisable={() => void checkBeforeDisable(listedUser)}
                     onEnable={() => setEnableTarget(listedUser)}
+                    onShowReason={() => setReasonTarget(listedUser)}
                   />
                 ))}
               </div>
@@ -885,6 +942,22 @@ function UsersPage() {
                   <li>El usuario verá un mensaje de cuenta suspendida si intenta iniciar sesión.</li>
                   <li>Puedes revertir esta acción y rehabilitar la cuenta en cualquier momento.</li>
                 </ul>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="disable-reason">Motivo de la deshabilitación</Label>
+                <Textarea
+                  id="disable-reason"
+                  rows={3}
+                  maxLength={DISABLE_REASON_MAX_LENGTH}
+                  placeholder="Ej: cuenta duplicada, uso indebido de la plataforma..."
+                  className="border-gray-400"
+                  value={disableReason}
+                  onChange={(event) => setDisableReason(event.target.value)}
+                  disabled={updatingUserId !== null}
+                />
+                <p className="text-right text-xs text-slate-500">
+                  {disableReason.length}/{DISABLE_REASON_MAX_LENGTH}
+                </p>
               </div>
               {dialogState.check.chair_removals.length > 0 && (
                 <section>
@@ -1055,7 +1128,7 @@ function UsersPage() {
                   type="button"
                   variant="destructive"
                   onClick={() => void handleDisable()}
-                  disabled={updatingUserId !== null}
+                  disabled={updatingUserId !== null || !isDisableReasonValid}
                 >
                   {updatingUserId === dialogState.user.id
                     ? 'Deshabilitando...'
@@ -1070,6 +1143,26 @@ function UsersPage() {
                 Cerrar
               </Button>
             ) : null}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Grupo 3 (2026): ver el motivo de la deshabilitación sin pasar por "Habilitar" */}
+      <Dialog open={reasonTarget !== null} onOpenChange={(open) => !open && setReasonTarget(null)}>
+        <DialogContent className="w-[calc(100vw-1.5rem)] p-4 sm:max-w-sm sm:p-6">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-base leading-snug">
+              {reasonTarget?.full_name}
+            </DialogTitle>
+            <DialogDescription>{reasonTarget?.email}</DialogDescription>
+          </DialogHeader>
+          {reasonTarget && (
+            <DisableReasonNote user={reasonTarget} className="rounded-md border border-slate-200 bg-slate-50 p-3" />
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setReasonTarget(null)}>
+              Cerrar
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

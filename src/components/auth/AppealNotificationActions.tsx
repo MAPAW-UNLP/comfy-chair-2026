@@ -82,8 +82,21 @@ export function AppealNotificationActions({ appeal }: { appeal: AccountAppeal })
 
   const busy = respondMutation.isPending || resolveMutation.isPending
 
+  // Motivo por el que se deshabilitó, para responder sin tener que recordarlo
+  const disabledInfo = appeal.disabled_reason && (
+    <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-950">
+      <p className="mb-1 text-xs text-red-900/70">
+        Motivo de la deshabilitación
+        {appeal.disabled_by && ` · por ${appeal.disabled_by}`}
+        {appeal.disabled_at && ` · ${formatDate(appeal.disabled_at)}`}
+      </p>
+      <p className="whitespace-pre-wrap">{appeal.disabled_reason}</p>
+    </div>
+  )
+
   return (
     <>
+      {disabledInfo && <div className="mt-3 ml-6">{disabledInfo}</div>}
       <div className="mt-3 ml-6 flex flex-wrap justify-end gap-2">
         <Button size="sm" variant="outline" asChild>
           <Link to="/users" search={{ usuario: String(appeal.user_id) }}>
@@ -118,6 +131,7 @@ export function AppealNotificationActions({ appeal }: { appeal: AccountAppeal })
               respondMutation.mutate()
             }}
           >
+            {disabledInfo}
             <div className="rounded-md border border-gray-300 bg-muted p-3 text-sm">
               <p className="mb-1 text-xs text-muted-foreground">{appeal.reason_label}</p>
               <p className="whitespace-pre-wrap">{appeal.message}</p>

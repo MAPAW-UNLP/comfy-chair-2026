@@ -18,6 +18,10 @@ export interface AccountAppeal {
   resolved_at: string | null
   response: string
   response_sent_at: string | null
+  // Deshabilitación vigente: por qué, cuándo y quién (null si no hay motivo cargado)
+  disabled_reason: string | null
+  disabled_at: string | null
+  disabled_by: string | null
 }
 
 // Público: el usuario deshabilitado no tiene sesión. El appeal_token lo da el login (403).
