@@ -20,7 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { ChevronLeft, ChevronRight, Loader2, Search, TriangleAlert, UserRoundCheck } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Loader2, Search, TriangleAlert, UserRoundCheck, Clock3} from 'lucide-react'
 import {
   getAllUsers,
   getUserDisableCheck,
@@ -119,6 +119,7 @@ interface UserRowProps {
   isUpdating: boolean
   onDisable: () => void
   onEnable: () => void
+  onHistory: () => void
 }
 
 function UserRow({
@@ -127,6 +128,7 @@ function UserRow({
   isUpdating,
   onDisable,
   onEnable,
+  onHistory,
 }: UserRowProps) {
   const [avatarColor] = useState(() => getRandomColor())
   const initials = getInitials(user.full_name)
@@ -169,32 +171,44 @@ function UserRow({
         </span>
       </td>
       <td className="px-4 py-3 text-right sm:px-5">
-        {isCurrentAdmin ? (
+        <div className="flex flex-wrap justify-end gap-2">
           <Button
             type="button"
             variant="outline"
-            disabled
-            className="min-w-28 border-slate-200 bg-slate-50 text-slate-400"
+            onClick={onHistory}
+            className="border-teal-300 text-teal-700"
           >
-            Protegida
+            <Clock3 className="size-4" />
+            Ver actividad
           </Button>
-        ) : (
-          <Button
-            type="button"
-            variant={user.is_active ? 'outline' : 'default'}
-            onClick={user.is_active ? onDisable : onEnable}
-            disabled={isUpdating}
-            className={`min-w-28 ${
-              user.is_active
-                ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100 hover:text-red-800'
-                : 'bg-emerald-600 text-white hover:bg-emerald-700'
-            }`}
-          >
-            {isUpdating
-              ? 'Procesando...'
-              : user.is_active ? 'Deshabilitar' : 'Habilitar'}
-          </Button>
-        )}
+
+          {isCurrentAdmin ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled
+              className="min-w-28 border-slate-200 bg-slate-50 text-slate-400"
+            >
+              Protegida
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant={user.is_active ? 'outline' : 'default'}
+              onClick={user.is_active ? onDisable : onEnable}
+              disabled={isUpdating}
+              className={`min-w-28 ${
+                user.is_active
+                  ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100 hover:text-red-800'
+                  : 'bg-emerald-600 text-white hover:bg-emerald-700'
+              }`}
+            >
+              {isUpdating
+                ? 'Procesando...'
+                : user.is_active ? 'Deshabilitar' : 'Habilitar'}
+            </Button>
+          )}
+        </div>
       </td>
     </tr>
   )
@@ -206,6 +220,7 @@ function UserMobileCard({
   isUpdating,
   onDisable,
   onEnable,
+  onHistory,
 }: UserRowProps) {
   const [avatarColor] = useState(() => getRandomColor())
   const initials = getInitials(user.full_name)
@@ -256,6 +271,15 @@ function UserMobileCard({
           </span>
         )}
       </div>
+      <Button
+          type="button"
+          variant="outline"
+          onClick={onHistory}
+          className="mt-3 h-12 w-full border-teal-300 text-teal-700"
+        >
+        <Clock3 className="size-4" />
+            Ver actividad
+      </Button>
 
       {isCurrentAdmin ? (
         <Button
@@ -622,13 +646,15 @@ function UsersPage() {
     <div className="min-h-screen bg-slate-100 px-4 py-6 sm:px-6">
       <div className="mx-auto max-w-7xl space-y-3">
         <Card className="rounded-xl border-slate-200 shadow-none">
-          <CardHeader className="px-5 py-4 sm:px-6">
-            <CardTitle className="text-xl font-bold text-slate-900">
-              Administracion y Control de Usuarios
-            </CardTitle>
-            <p className="-mt-2 text-xs text-slate-500">
-              Gestiona el estado de las cuentas. Habilitar o deshabilitar cuentas de usuario bloqueando su inicio de sesión sin eliminar sus articulos, reviciones ni datos históricos.
-            </p>
+          <CardHeader className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <div className="space-y-1.5">
+                <CardTitle className="text-xl font-bold leading-tight text-slate-900">
+                Administración y Control de Usuarios
+                </CardTitle>
+              <p className="text-xs leading-relaxed text-slate-500">
+                Gestioná el estado de las cuentas sin eliminar sus artículos, revisiones ni datos históricos.
+              </p>
+            </div>
           </CardHeader>
         </Card>
 
@@ -718,6 +744,12 @@ function UsersPage() {
                         isUpdating={updatingUserId === listedUser.id}
                         onDisable={() => void checkBeforeDisable(listedUser)}
                         onEnable={() => void handleEnable(listedUser)}
+                        onHistory={() =>
+                          void navigate({
+                            to: '/activity/$userId',
+                            params: { userId: String(listedUser.id) },
+                          })
+                        }
                       />
                     ))}
                   </tbody>
@@ -733,6 +765,12 @@ function UsersPage() {
                     isUpdating={updatingUserId === listedUser.id}
                     onDisable={() => void checkBeforeDisable(listedUser)}
                     onEnable={() => void handleEnable(listedUser)}
+                    onHistory={() =>
+                      void navigate({
+                        to: '/activity/$userId',
+                        params: { userId: String(listedUser.id) },
+                      })
+                    }
                   />
                 ))}
               </div>

@@ -85,17 +85,39 @@ const RootLayoutContent = () => {
     ],
   };
 
-  const links = useMemo(() => {
-    if (!user) return [];
+    const links = useMemo(() => {
+    if (!user) return []
+
     const commonAuthLinks = [
       { to: '/conference/view', label: 'Conferencias' },
-    ];
-    if (user.role === 'admin') {
-      return [...commonAuthLinks, { to: '/users', label: 'Usuarios' }];
-    }
-    return commonAuthLinks;
-  }, [user]);
+    ]
 
+    const isAdmin = user.role === 'admin'
+    const isChair =
+      conferences?.some((conference) =>
+        conference.roles.some(
+          (role) => role.trim().toLowerCase() === 'chair',
+        ),
+      ) ?? false
+
+    if (isAdmin) {
+      return [
+        ...commonAuthLinks,
+        { to: '/users', label: 'Usuarios' },
+        { to: '/activity', label: 'Ver actividad' },
+      ]
+    }
+
+    if (isChair) {
+      return [
+        ...commonAuthLinks,
+        { to: '/activity', label: 'Actividad' },
+      ]
+    }
+
+    return commonAuthLinks
+  }, [user, conferences])
+  
   // Color de fondo del header y del menú lateral basado en el rol de admin
   const headerBgClass = user?.role === 'admin' ? 'bg-teal-900' : 'bg-slate-900';
 
