@@ -268,47 +268,47 @@ export default function ConferenceUserRoleEditor({
             </p>
           </div>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Select
-            value={replacementUserId}
-            onValueChange={setReplacementUserId}
-            disabled={saving || activeReplacementCandidates.length === 0}
-          >
-            <SelectTrigger className="w-full bg-white">
-              <SelectValue placeholder="Seleccioná un reemplazante" />
-            </SelectTrigger>
-            <SelectContent>
-              {activeReplacementCandidates.map((candidate) => (
-                <SelectItem key={candidate.id} value={String(candidate.id)}>
-                  {candidate.full_name} ({candidate.email})
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button
-            type="button"
-            disabled={saving || !replacementUserId}
-            onClick={() => void handleReplaceChair()}
-          >
-            {saving && <Loader2 className="size-4 animate-spin" />}
-            Asignar y quitar anterior
-          </Button>
-        </div>
+        <Select
+          value={replacementUserId}
+          onValueChange={setReplacementUserId}
+          disabled={saving || activeReplacementCandidates.length === 0}
+        >
+          <SelectTrigger className="w-full bg-white">
+            <SelectValue placeholder="Seleccioná un reemplazante" />
+          </SelectTrigger>
+          <SelectContent>
+            {activeReplacementCandidates.map((candidate) => (
+              <SelectItem key={candidate.id} value={String(candidate.id)}>
+                {candidate.full_name} ({candidate.email})
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         {activeReplacementCandidates.length === 0 && (
           <p className="mt-2 text-sm text-amber-900">
             No hay otros usuarios habilitados disponibles para asignar como chair.
           </p>
         )}
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={saving}
-          onClick={() => setChairReplacement(null)}
-          className="mt-2"
-        >
-          Cancelar resolución
-        </Button>
+        <div className="mt-4 flex flex-col gap-2 border-t border-amber-200 pt-3 sm:flex-row sm:justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={saving}
+            onClick={() => setChairReplacement(null)}
+            className="w-full sm:w-auto"
+          >
+            Cancelar resolución
+          </Button>
+          <Button
+            type="button"
+            disabled={saving || !replacementUserId}
+            onClick={() => void handleReplaceChair()}
+            className="w-full sm:w-auto"
+          >
+            {saving && <Loader2 className="size-4 animate-spin" />}
+            Asignar y quitar anterior
+          </Button>
+        </div>
       </div>
     );
   };

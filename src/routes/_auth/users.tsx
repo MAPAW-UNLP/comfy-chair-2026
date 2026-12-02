@@ -20,7 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { ChevronLeft, ChevronRight, Loader2, Search, TriangleAlert, UserRoundCheck } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Loader2, Search, TriangleAlert } from 'lucide-react'
 import {
   getAllUsers,
   getUserDisableCheck,
@@ -797,7 +797,10 @@ function UsersPage() {
           }
         }}
       >
-        <DialogContent className="w-[calc(100vw-1.5rem)] max-h-[90dvh] overflow-y-auto p-4 sm:max-w-xl sm:p-6">
+        <DialogContent
+          showCloseButton={false}
+          className="w-[calc(100vw-1.5rem)] max-h-[90dvh] overflow-y-auto p-4 sm:max-w-xl sm:p-6"
+        >
           <DialogHeader className="text-left">
             <DialogTitle className="flex items-start gap-2 text-base leading-snug sm:text-lg">
               {dialogState?.view === 'conflicts'
@@ -882,9 +885,18 @@ function UsersPage() {
                     className="rounded-lg border p-3.5"
                   >
                     <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      <p className="break-words text-sm leading-relaxed">
-                        {getConflictDescription(conflict)}
-                      </p>
+                      <div className="min-w-0 break-words text-sm leading-relaxed">
+                        {isResolvingThis ? (
+                          <>
+                            <p className="font-semibold">Asigná un chair reemplazante</p>
+                            <p>
+                              No se puede deshabilitar a {dialogState.user.full_name} porque es el único chair activo de la conferencia “{conflict.title}”. Elegí primero a quién asignar como chair.
+                            </p>
+                          </>
+                        ) : (
+                          <p>{getConflictDescription(conflict)}</p>
+                        )}
+                      </div>
                       <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto">
                         {conflict.type === 'session' ? (
                           <>
@@ -912,10 +924,10 @@ function UsersPage() {
                               </p>
                             )}
                           </>
-                        ) : (
+                        ) : !isResolvingThis && (
                           <Button
                             type="button"
-                            variant={isResolvingThis ? 'secondary' : 'outline'}
+                            variant="outline"
                             onClick={() => handleToggleResolveConflict(conflict)}
                             disabled={requestingSessionId !== null || isSavingReplacement}
                             className="w-full shrink-0 sm:w-auto"
@@ -931,61 +943,50 @@ function UsersPage() {
                         role="alert"
                         className="mt-3 rounded-lg border-2 border-amber-400 bg-amber-50 p-4 animate-in fade-in-0 slide-in-from-top-1 duration-200"
                       >
-                        <div className="mb-3 flex items-start gap-2">
-                          <UserRoundCheck className="mt-0.5 size-5 shrink-0 text-amber-800" />
-                          <div>
-                            <h4 className="font-semibold text-amber-950">
-                              Asigná un chair reemplazante
-                            </h4>
-                            <p className="text-sm text-amber-900">
-                              No se puede deshabilitar a {dialogState.user.full_name} porque es el único chair activo de la conferencia “{conflict.title}”. Elegí primero a quién asignar como chair.
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex flex-col gap-2 sm:flex-row">
-                          <Select
-                            value={replacementUserId}
-                            onValueChange={setReplacementUserId}
-                            disabled={isSavingReplacement || replacementCandidates.length === 0}
+                        <Select
+                          value={replacementUserId}
+                          onValueChange={setReplacementUserId}
+                          disabled={isSavingReplacement || replacementCandidates.length === 0}
+                        >
+                          <SelectTrigger className="w-full bg-white">
+                            <SelectValue placeholder="Seleccioná un reemplazante" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {replacementCandidates.map((candidate) => (
+                              <SelectItem key={candidate.id} value={String(candidate.id)}>
+                                {candidate.full_name} ({candidate.email})
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {replacementCandidates.length === 0 && (
+                          <p className="text-sm text-amber-900">
+                            No hay otros usuarios habilitados disponibles para asignar como chair.
+                          </p>
+                        )}
+                        <div className="mt-4 flex flex-col gap-2 border-t border-amber-200 pt-3 sm:flex-row sm:justify-end">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={isSavingReplacement}
+                            onClick={() => {
+                              setResolvingConflictKey(null)
+                              setReplacementUserId('')
+                            }}
+                            className="w-full sm:w-auto"
                           >
-                            <SelectTrigger className="w-full bg-white">
-                              <SelectValue placeholder="Seleccioná un reemplazante" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {replacementCandidates.map((candidate) => (
-                                <SelectItem key={candidate.id} value={String(candidate.id)}>
-                                  {candidate.full_name} ({candidate.email})
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                            Cancelar resolución
+                          </Button>
                           <Button
                             type="button"
                             disabled={isSavingReplacement || !replacementUserId}
                             onClick={() => void handleReplaceConflictChair(conflict)}
+                            className="w-full sm:w-auto"
                           >
                             {isSavingReplacement && <Loader2 className="size-4 animate-spin" />}
                             Asignar y quitar anterior
                           </Button>
                         </div>
-                        {replacementCandidates.length === 0 && (
-                          <p className="mt-2 text-sm text-amber-900">
-                            No hay otros usuarios habilitados disponibles para asignar como chair.
-                          </p>
-                        )}
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={isSavingReplacement}
-                          onClick={() => {
-                            setResolvingConflictKey(null)
-                            setReplacementUserId('')
-                          }}
-                          className="mt-2"
-                        >
-                          Cancelar resolución
-                        </Button>
                       </div>
                     )}
                   </div>

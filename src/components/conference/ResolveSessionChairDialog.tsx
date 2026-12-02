@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import { Loader2, Trash2, UserRoundCheck } from 'lucide-react';
+import { Loader2, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -84,7 +84,6 @@ export default function ResolveSessionChairDialog({
   }, [loadData]);
 
   const conferenceId = session?.conference?.id;
-  const conferenceTitle = session?.conference?.title ?? 'Conferencia';
   const currentChairs = session?.chairs_detail ?? [];
   const currentChairIds = new Set(currentChairs.map((chair) => chair.id));
   const replacementCandidates = commonUsers.filter(
@@ -157,16 +156,19 @@ export default function ResolveSessionChairDialog({
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
-      <DialogContent className="max-h-[90dvh] w-[calc(100vw-1.5rem)] overflow-y-auto p-4 sm:max-w-xl sm:p-6">
+      <DialogContent
+        showCloseButton={false}
+        className="max-h-[90dvh] w-[calc(100vw-1.5rem)] overflow-y-auto p-4 sm:max-w-xl sm:p-6"
+      >
         <DialogHeader>
           <DialogTitle>
             {session ? `Reemplazar chair de “${session.title}”` : 'Resolver chair de sesión'}
           </DialogTitle>
-          <DialogDescription>
-            {session
-              ? `Conferencia “${conferenceTitle}”. Quitá el rol actual y asigná un chair reemplazante para esta sesión.`
-              : 'Cargando información de la sesión...'}
-          </DialogDescription>
+          {loading && (
+            <DialogDescription>
+              Cargando información de la sesión...
+            </DialogDescription>
+          )}
         </DialogHeader>
 
         {loading && (
@@ -193,10 +195,14 @@ export default function ResolveSessionChairDialog({
 
         {!loading && !loadError && session && (
           <section className="rounded-lg border p-4">
-            <h3 className="font-semibold">Chair actual</h3>
-            <p className="mb-3 text-sm text-muted-foreground">
-              La sesión debe mantener al menos un chair activo en todo momento.
-            </p>
+            {!replacingChair && (
+              <>
+                <h3 className="font-semibold">Chair actual</h3>
+                <p className="mb-3 text-sm text-muted-foreground">
+                  La sesión debe mantener al menos un chair activo en todo momento.
+                </p>
+              </>
+            )}
 
             {currentChairs.length === 0 ? (
               <p className="text-sm text-muted-foreground">
@@ -210,19 +216,33 @@ export default function ResolveSessionChairDialog({
                     <div key={chair.id} className="py-3 first:pt-0 last:pb-0">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium">{chair.full_name}</p>
-                          <p className="text-xs text-muted-foreground">{chair.email}</p>
+                          {!isReplacingThis && (
+                            <>
+                              <p className="text-sm font-medium">{chair.full_name}</p>
+                              <p className="text-xs text-muted-foreground">{chair.email}</p>
+                            </>
+                          )}
+                          {isReplacingThis && (
+                            <div className="mt-2 text-sm leading-relaxed">
+                              <p className="font-semibold">Asigná un chair reemplazante</p>
+                              <p>
+                                No se puede quitar a {chair.full_name} porque es el único chair activo de “{session.title}”. Elegí primero a quién asignar esa sesión.
+                              </p>
+                            </div>
+                          )}
                         </div>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="destructive"
-                          disabled={saving}
-                          onClick={() => void handleRemoveChair(chair)}
-                        >
-                          <Trash2 size={15} />
-                          Quitar rol
-                        </Button>
+                        {!isReplacingThis && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="destructive"
+                            disabled={saving}
+                            onClick={() => void handleRemoveChair(chair)}
+                          >
+                            <Trash2 size={15} />
+                            Quitar rol
+                          </Button>
+                        )}
                       </div>
 
                       {isReplacingThis && (
@@ -230,61 +250,50 @@ export default function ResolveSessionChairDialog({
                           role="alert"
                           className="mt-3 rounded-lg border-2 border-amber-400 bg-amber-50 p-4 animate-in fade-in-0 slide-in-from-top-1 duration-200"
                         >
-                          <div className="mb-3 flex items-start gap-2">
-                            <UserRoundCheck className="mt-0.5 size-5 shrink-0 text-amber-800" />
-                            <div>
-                              <h4 className="font-semibold text-amber-950">
-                                Asigná un chair reemplazante
-                              </h4>
-                              <p className="text-sm text-amber-900">
-                                No se puede quitar a {chair.full_name} porque es el único chair activo de “{session.title}”. Elegí primero a quién asignar esa sesión.
-                              </p>
-                            </div>
-                          </div>
-                          <div className="flex flex-col gap-2 sm:flex-row">
-                            <Select
-                              value={replacementUserId}
-                              onValueChange={setReplacementUserId}
-                              disabled={saving || replacementCandidates.length === 0}
-                            >
-                              <SelectTrigger className="w-full bg-white">
-                                <SelectValue placeholder="Seleccioná un reemplazante" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {replacementCandidates.map((candidate) => (
-                                  <SelectItem key={candidate.id} value={String(candidate.id)}>
-                                    {candidate.full_name} ({candidate.email})
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <Button
-                              type="button"
-                              disabled={saving || !replacementUserId}
-                              onClick={() => void handleReplaceChair()}
-                            >
-                              {saving && <Loader2 className="size-4 animate-spin" />}
-                              Asignar y quitar anterior
-                            </Button>
-                          </div>
+                          <Select
+                            value={replacementUserId}
+                            onValueChange={setReplacementUserId}
+                            disabled={saving || replacementCandidates.length === 0}
+                          >
+                            <SelectTrigger className="w-full bg-white">
+                              <SelectValue placeholder="Seleccioná un reemplazante" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {replacementCandidates.map((candidate) => (
+                                <SelectItem key={candidate.id} value={String(candidate.id)}>
+                                  {candidate.full_name} ({candidate.email})
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                           {replacementCandidates.length === 0 && (
                             <p className="mt-2 text-sm text-amber-900">
                               No hay otros usuarios habilitados disponibles para asignar como chair.
                             </p>
                           )}
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            disabled={saving}
-                            onClick={() => {
-                              setReplacingChair(null);
-                              setReplacementUserId('');
-                            }}
-                            className="mt-2"
-                          >
-                            Cancelar resolución
-                          </Button>
+                          <div className="mt-4 flex flex-col gap-2 border-t border-amber-200 pt-3 sm:flex-row sm:justify-end">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              disabled={saving}
+                              onClick={() => {
+                                setReplacingChair(null);
+                                setReplacementUserId('');
+                              }}
+                              className="w-full sm:w-auto"
+                            >
+                              Cancelar resolución
+                            </Button>
+                            <Button
+                              type="button"
+                              disabled={saving || !replacementUserId}
+                              onClick={() => void handleReplaceChair()}
+                              className="w-full sm:w-auto"
+                            >
+                              {saving && <Loader2 className="size-4 animate-spin" />}
+                              Asignar y quitar anterior
+                            </Button>
+                          </div>
                         </div>
                       )}
                     </div>
