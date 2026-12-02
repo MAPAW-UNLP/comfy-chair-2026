@@ -12,6 +12,7 @@ import {
   ChevronDown,
   ChevronRight,
   ClipboardCheck,
+  Clock3,
   FileText,
   Gavel,
   Pencil,
@@ -42,6 +43,17 @@ interface EventGroup {
   key: string
   label: string
   events: ActivityEvent[]
+}
+
+interface ConferenceOption {
+  id: number
+  title: string
+}
+
+interface SessionOption {
+  id: number
+  title: string
+  conferenceId?: number
 }
 
 /* Campos extra que el backend debería enviar (todos opcionales). */
@@ -97,7 +109,7 @@ const categories: Array<{
   },
   {
     value: 'verdicts',
-    label: 'Veredictos',
+    label: 'Artículos aceptados/rechazados',
     pill: 'border-violet-200 bg-violet-50 text-violet-800',
     dot: 'bg-violet-500',
   },
@@ -155,13 +167,29 @@ const eventMeta: Record<string, { label: string; icon: LucideIcon; tone: Tone }>
       icon: Pencil,
       tone: 'amber',
     },
-    final_verdict: { label: 'Veredicto final', icon: Gavel, tone: 'violet' },
+    final_verdict: { label: 'Decisión final', icon: Gavel, tone: 'violet' },
   }
 
 const defaultMeta = {
   label: 'Actividad',
   icon: Activity,
   tone: 'slate' as Tone,
+}
+
+function getEventMeta(event: ActivityEvent) {
+  const meta = eventMeta[event.event_type] ?? defaultMeta
+
+  if (event.event_type === 'final_verdict' && event.verdict) {
+    return {
+      ...meta,
+      label:
+        event.verdict === 'accepted'
+          ? 'Artículo aceptado'
+          : 'Artículo rechazado',
+    }
+  }
+
+  return meta
 }
 
 const articleTypeLabels: Record<string, string> = {
@@ -178,32 +206,29 @@ const articleStatusLabels: Record<string, string> = {
   rejected: 'Rechazado',
 }
 
-function eventHeadline(event: ActivityEvent, viewedUserId?: number): string {
+function eventHeadline(event: ActivityEvent): string {
   const title = `«${event.article.title}»`
 
   if (event.event_type === 'reviewer_assigned') {
-    const actor = event.user?.full_name
-    const assignee = event.reviewed_by?.full_name
+    const actor = event.user
+    const assignee = event.reviewed_by
+    const actorLabel = actor
+      ? `${actor.full_name}${actor.email ? ` (${actor.email})` : ''}`
+      : null
+    const assigneeLabel = assignee
+      ? `${assignee.full_name}${assignee.email ? ` (${assignee.email})` : ''}`
+      : null
 
-    if (
-      viewedUserId !== undefined &&
-      event.reviewed_by?.id === viewedUserId
-    ) {
-      return `Recibiste una asignación de revisión${
-        actor ? ` de ${actor}` : ''
-      } para el artículo ${title}.`
+    if (actorLabel && assigneeLabel) {
+      return `${actorLabel} asignó la revisión del artículo ${title} a ${assigneeLabel}.`
     }
 
-    if (actor && assignee) {
-      return `${actor} asignó una revisión a ${assignee} para el artículo ${title}.`
+    if (assigneeLabel) {
+      return `Se asignó la revisión del artículo ${title} a ${assigneeLabel}.`
     }
 
-    if (assignee) {
-      return `Se asignó una revisión a ${assignee} para el artículo ${title}.`
-    }
-
-    if (actor) {
-      return `${actor} asignó una revisión para el artículo ${title}.`
+    if (actorLabel) {
+      return `${actorLabel} asignó una revisión para el artículo ${title}.`
     }
 
     return `Se asignó una revisión para el artículo ${title}.`
@@ -223,7 +248,13 @@ function eventHeadline(event: ActivityEvent, viewedUserId?: number): string {
     case 'review_updated':
       return `Editó su dictamen para ${title}.`
     case 'final_verdict':
-      return `Se registró el veredicto final de ${title}.`
+      if (event.verdict === 'accepted') {
+        return `Artículo ${title} aceptado.`
+      }
+      if (event.verdict === 'rejected') {
+        return `Artículo ${title} rechazado.`
+      }
+      return `Se registró la decisión final de ${title}.`
     default:
       return `Actividad registrada en ${title}.`
   }
@@ -236,7 +267,7 @@ function eventDescription(event: ActivityEvent): string {
 
   if (event.event_type === 'final_verdict' && event.verdict) {
     const verdict = event.verdict === 'accepted' ? 'Aceptado' : 'Rechazado'
-    return `Resultado: ${verdict}.`
+    return `Resultado final: ${verdict}.`
   }
 
   switch (event.event_type) {
@@ -411,6 +442,13 @@ export function ActivityTimeline({
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState<ActivityCategory>('all')
   const [days, setDays] = useState(30)
+  /* '' = sin filtro. La sesión solo se puede elegir con una conferencia elegida. */
+  const [conferenceId, setConferenceId] = useState('')
+  const [sessionId, setSessionId] = useState('')
+  const [knownConferences, setKnownConferences] = useState<ConferenceOption[]>(
+    [],
+  )
+  const [knownSessions, setKnownSessions] = useState<SessionOption[]>([])
   const [page, setPage] = useState(1)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -430,6 +468,12 @@ export function ActivityTimeline({
           page,
           size: PAGE_SIZE,
           ...(!compact && days > 0 ? { days } : {}),
+          ...(!compact && conferenceId
+            ? { conference_id: Number(conferenceId) }
+            : {}),
+          ...(!compact && conferenceId && sessionId
+            ? { session_id: Number(sessionId) }
+            : {}),
         }
 
         const response =
@@ -472,7 +516,87 @@ export function ActivityTimeline({
     return () => {
       cancelled = true
     }
-  }, [userId, search, category, days, page, compact])
+  }, [userId, search, category, days, conferenceId, sessionId, page, compact])
+
+  /* Si cambia el usuario mostrado, se descartan las opciones y filtros acumulados. */
+  useEffect(() => {
+    setKnownConferences([])
+    setKnownSessions([])
+    setConferenceId('')
+    setSessionId('')
+  }, [userId])
+
+  /*
+   * Opciones de los selects. Si la API no envía `filters`, se acumulan a partir
+   * de los eventos cargados. Solo crecen, así que no desaparecen al filtrar.
+   */
+  useEffect(() => {
+    if (!data || data.filters) {
+      return
+    }
+
+    const events = data.results as ActivityEvent[]
+
+    setKnownConferences((current) => {
+      const map = new Map(current.map((item) => [item.id, item]))
+
+      for (const event of events) {
+        const conference = event.conference
+
+        if (conference?.id !== undefined && conference.title) {
+          map.set(conference.id, { id: conference.id, title: conference.title })
+        }
+      }
+
+      return map.size === current.length ? current : Array.from(map.values())
+    })
+
+    setKnownSessions((current) => {
+      const map = new Map(current.map((item) => [item.id, item]))
+
+      for (const event of events) {
+        const session = event.session
+
+        if (session?.id !== undefined && session.title) {
+          map.set(session.id, {
+            id: session.id,
+            title: session.title,
+            conferenceId: event.conference?.id,
+          })
+        }
+      }
+
+      return map.size === current.length ? current : Array.from(map.values())
+    })
+  }, [data])
+
+  const conferenceOptions = useMemo<ConferenceOption[]>(
+    () => data?.filters?.conferences ?? knownConferences,
+    [data?.filters?.conferences, knownConferences],
+  )
+
+  /* Sin conferencia elegida no hay sesiones para elegir. */
+  const sessionOptions = useMemo<SessionOption[]>(() => {
+    if (!conferenceId) {
+      return []
+    }
+
+    const selectedConference = Number(conferenceId)
+
+    if (data?.filters?.sessions) {
+      return data.filters.sessions
+        .filter((session) => session.conference_id === selectedConference)
+        .map((session) => ({
+          id: session.id,
+          title: session.title,
+          conferenceId: session.conference_id,
+        }))
+    }
+
+    return knownSessions.filter(
+      (session) => session.conferenceId === selectedConference,
+    )
+  }, [conferenceId, data?.filters?.sessions, knownSessions])
 
   const user = ((data?.user as ActivityUser | null | undefined) ??
     userProp ??
@@ -649,7 +773,7 @@ export function ActivityTimeline({
                     <p className="mt-1 text-sm text-slate-500">
                       {compact
                         ? 'Tus acciones más recientes'
-                        : 'Cargas, ediciones, revisiones y veredictos, ordenados por fecha.'}
+                        : 'Cargas, ediciones, revisiones y decisiones finales, ordenadas por fecha.'}
                     </p>
                   </>
                 )}
@@ -693,9 +817,10 @@ export function ActivityTimeline({
           <Link
             to="/activity/$userId"
             params={{ userId: String(userId) }}
-            className="inline-block text-sm font-semibold text-teal-700 hover:underline"
+            className="inline-flex items-center gap-2 rounded-md border border-teal-300 px-3 py-2 text-sm font-semibold text-teal-700 transition-colors hover:bg-teal-50 hover:underline"
           >
-            Ver historial completo →
+            <Clock3 className="size-4" aria-hidden="true" />
+            Ver actividad
           </Link>
         )}
 
@@ -769,6 +894,45 @@ export function ActivityTimeline({
 
               <div className="ml-auto flex flex-wrap gap-2">
                 <FilterSelect
+                  label="Filtrar por conferencia"
+                  value={conferenceId}
+                  onChange={(value) => {
+                    setConferenceId(value)
+                    /* La sesión depende de la conferencia: se reinicia siempre. */
+                    setSessionId('')
+                    setPage(1)
+                  }}
+                >
+                  <option value="">Todas las conferencias</option>
+                  {conferenceOptions.map((conference) => (
+                    <option key={conference.id} value={conference.id}>
+                      {conference.title}
+                    </option>
+                  ))}
+                </FilterSelect>
+
+                <FilterSelect
+                  label="Filtrar por sesión"
+                  value={sessionId}
+                  disabled={!conferenceId}
+                  onChange={(value) => {
+                    setSessionId(value)
+                    setPage(1)
+                  }}
+                >
+                  <option value="">
+                    {conferenceId
+                      ? 'Todas las sesiones'
+                      : 'Elegí una conferencia'}
+                  </option>
+                  {sessionOptions.map((session) => (
+                    <option key={session.id} value={session.id}>
+                      {session.title}
+                    </option>
+                  ))}
+                </FilterSelect>
+
+                <FilterSelect
                   label="Filtrar por período"
                   value={String(days)}
                   onChange={(value) => {
@@ -821,7 +985,7 @@ export function ActivityTimeline({
 
                   <div className="space-y-3">
                     {group.events.map((event, index) => {
-                      const meta = eventMeta[event.event_type] ?? defaultMeta
+                      const meta = getEventMeta(event)
                       const tone = toneStyles[meta.tone]
                       const Icon = meta.icon
                       const isFirst = index === 0
@@ -903,7 +1067,7 @@ export function ActivityTimeline({
                                     {meta.label}
                                   </span>
                                   <span className="min-w-0 text-[13px] font-bold leading-snug text-slate-900">
-                                    {eventHeadline(event, userId)}
+                                    {eventHeadline(event)}
                                   </span>
                                 </span>
 
@@ -963,7 +1127,6 @@ export function ActivityTimeline({
         <EventDetailModal
           event={selectedEvent}
           showPerformer={showPerformer}
-          viewedUserId={userId}
           onClose={() => setSelectedEvent(null)}
         />
       )}
@@ -974,17 +1137,15 @@ export function ActivityTimeline({
 function EventDetailModal({
   event,
   showPerformer,
-  viewedUserId,
   onClose,
 }: {
   event: ActivityEvent
   showPerformer: boolean
-  viewedUserId?: number
   onClose: () => void
 }) {
   const closeRef = useRef<HTMLButtonElement>(null)
   const onCloseRef = useRef(onClose)
-  const meta = eventMeta[event.event_type] ?? defaultMeta
+  const meta = getEventMeta(event)
   const tone = toneStyles[meta.tone]
   const Icon = meta.icon
   const details = eventDetails(event)
@@ -1043,7 +1204,7 @@ function EventDetailModal({
               id="activity-event-title"
               className="text-sm font-bold leading-snug text-slate-900"
             >
-              {eventHeadline(event, viewedUserId)}
+              {eventHeadline(event)}
             </h2>
             <p className="text-xs text-slate-500">
               <time dateTime={event.created_at}>
@@ -1111,11 +1272,13 @@ function FilterSelect({
   label,
   value,
   onChange,
+  disabled = false,
   children,
 }: {
   label: string
   value: string
   onChange: (value: string) => void
+  disabled?: boolean
   children: ReactNode
 }) {
   return (
@@ -1123,13 +1286,16 @@ function FilterSelect({
       <select
         aria-label={label}
         value={value}
-        className="h-9 appearance-none rounded-lg border border-slate-200 bg-white pl-3 pr-8 text-xs text-slate-700 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+        disabled={disabled}
+        className="h-9 max-w-[14rem] appearance-none truncate rounded-lg border border-slate-200 bg-white pl-3 pr-8 text-xs text-slate-700 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
         onChange={(event) => onChange(event.target.value)}
       >
         {children}
       </select>
       <ChevronDown
-        className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-slate-500"
+        className={`pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 ${
+          disabled ? 'text-slate-300' : 'text-slate-500'
+        }`}
         aria-hidden="true"
       />
     </div>

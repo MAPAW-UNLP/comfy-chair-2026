@@ -364,6 +364,15 @@ export interface UserActivityEvent {
   } | null;
 }
 
+/**
+ * Opciones para los selects de conferencia y sesión.
+ * Opcional: si el backend lo envía, se usa en lugar de deducirlas de los eventos.
+ */
+export interface ActivityFilterOptions {
+  conferences: Array<{ id: number; title: string }>
+  sessions: Array<{ id: number; title: string; conference_id: number }>
+}
+
 export interface UserActivityResponse {
   count: number
   page: number
@@ -377,12 +386,14 @@ export interface UserActivityResponse {
   }
   results: UserActivityEvent[]
   user?: User & { is_active: boolean }
+  filters?: ActivityFilterOptions
 }
 
 export interface ActivityFilters {
   search?: string
   category?: ActivityCategory
   conference_id?: number
+  session_id?: number
   days?: number;
   page?: number
   size?: number
