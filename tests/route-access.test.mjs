@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test, beforeEach } from 'node:test';
 import { build } from 'esbuild';
+import { defaultParseSearch, defaultStringifySearch } from '@tanstack/react-router';
 
 // Exercise the actual navigation guard with API responses and browser storage.
 const bundle = await build({
@@ -9,7 +10,7 @@ const bundle = await build({
     builder.onResolve({ filter: /^(axios|@tanstack\/react-router|@\/services\/api)$/ }, ({ path }) => ({ path, namespace: 'test' }));
     builder.onLoad({ filter: /.*/, namespace: 'test' }, ({ path }) => ({ contents:
       path === 'axios' ? 'export default { isAxiosError: e => e?.isAxiosError === true };' :
-      path === '@tanstack/react-router' ? 'export const redirect = options => ({ isRedirect: true, ...options });' :
+      path === '@tanstack/react-router' ? 'export const redirect = options => ({ isRedirect: true, ...options }); export const defaultParseSearch = search => globalThis.accessTest.parseSearch(search);' :
       'export default { get: (...args) => globalThis.accessTest.get(...args) };',
     }));
   } }],
@@ -25,7 +26,7 @@ beforeEach(() => {
   storage = new Map(); calls = [];
   globalThis.window = { location: { origin: 'http://localhost' } };
   globalThis.localStorage = { getItem: key => storage.get(key) ?? null };
-  globalThis.accessTest = { get: async path => {
+  globalThis.accessTest = { parseSearch: defaultParseSearch, get: async path => {
     calls.push(path);
     if (path === '/user/access/') return { data: access };
     if (path === '/api/article/10/') return { data: { session: { conference: { id: 2 } } } };
@@ -70,6 +71,37 @@ test('stored session is a selector and does not grant permission', async () => {
   await denied('/chairs/panel-session');
   access.chair_session_ids = [20];
   await requireRouteAccess(user, '/chairs/panel-session');
+});
+test('chair can open conference reviews without a selected session', async () => {
+  access.chair_conference_ids = [2];
+  await requireRouteAccess(user, '/review/chair/reviewed?conferenceId=2');
+});
+test('conference submenu works with the actual router serialization of string IDs', async () => {
+  access.chair_conference_ids = [2];
+  const search = defaultStringifySearch({ conferenceId: '2' });
+  assert.equal(search, '?conferenceId=%222%22');
+  await requireRouteAccess(user, `/review/chair/reviewed${search}`);
+});
+test('router-serialized conference IDs still deny access to another conference', async () => {
+  access.chair_conference_ids = [3];
+  const search = defaultStringifySearch({ conferenceId: '2' });
+  await denied(`/review/chair/reviewed${search}`);
+});
+test('configuration and reviewer filters accept router-serialized string IDs', async () => {
+  access.chair_conference_ids = access.reviewer_conference_ids = [2];
+  await requireRouteAccess(user, `/chairs/configuration${defaultStringifySearch({ conferenceId: '2' })}`);
+  await requireRouteAccess(user, `/reviewer/bidding${defaultStringifySearch({ conferenceId: '2', sessionId: '20' })}`);
+});
+test('conference reviews check the requested conference even with a stale session', async () => {
+  access.chair_conference_ids = [2]; access.chair_session_ids = [20];
+  storage.set('selectedSession', '20');
+  await denied('/review/chair/reviewed?conferenceId=3');
+  access.chair_conference_ids = [3];
+  await requireRouteAccess(user, '/review/chair/reviewed?conferenceId=3');
+});
+test('session reviews still work without a conference parameter', async () => {
+  access.chair_session_ids = [20]; storage.set('selectedSession', '20');
+  await requireRouteAccess(user, '/review/chair/reviewed');
 });
 test('chair article details verify the articles conference', async () => {
   access.chair_conference_ids = [3];

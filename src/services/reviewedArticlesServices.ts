@@ -6,9 +6,9 @@ export interface ReviewedArticle {
   review_count: number
 }
 
-export const getReviewedArticles = async (sessionId?: string): Promise<ReviewedArticle[]> => {
+export const getReviewedArticles = async (sessionId?: string, conferenceId?: string): Promise<ReviewedArticle[]> => {
   const response = await api.get("/api/chair/articles-reviewed/", {
-    params: sessionId ? { session_id: sessionId } : {}
+    params: conferenceId ? { conference_id: conferenceId } : sessionId ? { session_id: sessionId } : {}
   });
   return response.data;
 };

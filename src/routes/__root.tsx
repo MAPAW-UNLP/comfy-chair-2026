@@ -75,7 +75,7 @@ const RootLayoutContent = () => {
     ],
     chair: [
       { to: '/article/select', label: 'Artículos' },
-      { to: '/review/chair/reviewed', label: 'Revisores' },
+      { to: '/review/chair/reviewed', label: 'Revisiones' },
       { to: '/chairs/panel-session', label: 'Panel de Sesión' },
     ],
     admin: [

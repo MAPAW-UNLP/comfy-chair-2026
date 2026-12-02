@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { redirect } from '@tanstack/react-router';
+import { defaultParseSearch, redirect } from '@tanstack/react-router';
 import api from '@/services/api';
 import type { User } from '@/services/auth';
 
@@ -25,6 +25,9 @@ function selectedConferenceId(): number | undefined {
 
 export async function requireRouteAccess(user: User, href: string): Promise<void> {
   const url = new URL(href, window.location.origin);
+  // TanStack serializes numeric-looking strings as JSON strings in URLs.
+  // Decode them with the router's parser before checking resource IDs.
+  const search: Record<string, unknown> = defaultParseSearch(url.search);
   const path = decodeURIComponent(url.pathname).replace(/\/+$/, '');
   const chair = path.startsWith('/chairs/') || path.startsWith('/review/chair/') || path.startsWith('/article/assign/');
   const reviewer = path === '/reviewer' || path.startsWith('/reviewer/');
@@ -48,15 +51,17 @@ export async function requireRouteAccess(user: User, href: string): Promise<void
       if (!access.chair_session_ids.includes(Number(sessionPage[1]))) deny();
     } else if (chair) {
       const conference = path.match(/^\/chairs\/conference\/([^/]+)\/sessions$/);
-      const article = path.match(/^\/(?:article\/assign|review\/chair)\/([^/]+)$/);
+      const article = path.match(/^\/(?:article\/assign|review\/chair)\/(\d+)$/);
       if (conference || path === '/chairs/configuration') {
-        const id = conference?.[1] ?? url.searchParams.get('conferenceId');
+        const id = conference?.[1] ?? search.conferenceId;
         if (!id || !access.chair_conference_ids.includes(Number(id))) deny();
       } else if (article) {
         const { data } = await api.get(`/api/article/${article[1]}/`);
         if (!access.chair_conference_ids.includes(Number(data.session?.conference?.id))) deny();
       } else if (path === '/chairs/select-session') {
         if (!access.chair_conference_ids.length) deny();
+      } else if (path === '/review/chair/reviewed' && Object.hasOwn(search, 'conferenceId')) {
+        if (!access.chair_conference_ids.includes(Number(search.conferenceId))) deny();
       } else {
         const id = Number(localStorage.getItem('selectedSession'));
         if (!access.chair_session_ids.includes(id)) deny();
@@ -73,14 +78,14 @@ export async function requireRouteAccess(user: User, href: string): Promise<void
         // Includes existing conflict-of-interest checks.
         await api.get(`/api/reviewer/articles/${article[1]}/assignment/`);
       } else {
-        const conference = url.searchParams.has('conferenceId')
-          ? Number(url.searchParams.get('conferenceId')) : selectedConferenceId();
+        const conference = Object.hasOwn(search, 'conferenceId')
+          ? Number(search.conferenceId) : selectedConferenceId();
         if (conference !== undefined) {
           if (!access.reviewer_conference_ids.includes(conference)) deny();
         } else if (!access.reviewer_conference_ids.length) deny();
-        const session = url.searchParams.get('sessionId');
+        const session = search.sessionId;
         if (session) {
-          const { data } = await api.get(`/api/session/${session}/`);
+          const { data } = await api.get(`/api/session/${Number(session)}/`);
           const sessionConference = Number(data.conference?.id);
           if (!access.reviewer_conference_ids.includes(sessionConference) ||
               (conference !== undefined && sessionConference !== conference)) deny();
