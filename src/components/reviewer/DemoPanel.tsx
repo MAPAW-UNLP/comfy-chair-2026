@@ -1,12 +1,23 @@
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   getBackendErrorMessage,
   getDemoPeriods,
+  resetDemo,
   updateDemoPeriods,
   type DemoPeriods,
   type DemoState,
@@ -26,6 +37,7 @@ const STATES: { value: DemoState; label: string }[] = [
 ];
 
 export default function DemoPanel() {
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const queryClient = useQueryClient();
   const { data } = useQuery({
     queryKey: DEMO_QUERY_KEY,
@@ -46,6 +58,13 @@ export default function DemoPanel() {
     mutationFn: updateDemoPeriods,
     onSuccess: applied("Fechas actualizadas"),
     onError: failed("No se pudieron cambiar las fechas."),
+  });
+
+  const reset = useMutation({
+    mutationFn: resetDemo,
+    onSuccess: applied("Demo reiniciada"),
+    onError: failed("No se pudo reiniciar la demo."),
+    onSettled: () => setConfirmOpen(false),
   });
 
   if (!data) return null;
@@ -109,6 +128,37 @@ export default function DemoPanel() {
           <Button type="submit" size="sm" disabled={update.isPending}>
             Guardar fechas
           </Button>
+          <AlertDialog
+            open={confirmOpen}
+            onOpenChange={(next) => !reset.isPending && setConfirmOpen(next)}
+          >
+            <AlertDialogTrigger asChild>
+              <Button type="button" size="sm" variant="destructive" disabled={update.isPending}>
+                Reiniciar demo
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>¿Reiniciar la demo?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Tus bids, revisiones, asignaciones e invitaciones de las conferencias
+                  [DEMO] vuelven al estado inicial, y los períodos quedan abiertos. No se
+                  puede deshacer.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel disabled={reset.isPending}>Cancelar</AlertDialogCancel>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={reset.isPending}
+                  onClick={() => reset.mutate()}
+                >
+                  {reset.isPending ? "Reiniciando…" : "Reiniciar"}
+                </Button>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       </form>
     </details>

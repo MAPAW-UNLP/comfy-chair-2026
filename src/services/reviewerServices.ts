@@ -192,6 +192,11 @@ export async function updateDemoPeriods(payload: DemoPeriodsPayload): Promise<De
   return data;
 }
 
+export async function resetDemo(): Promise<DemoPeriods> {
+  const { data } = await api.post<DemoPeriods>('/api/reviewer/demo/reset/');
+  return data;
+}
+
 function isFilledReview(r: Partial<Review> | null | undefined) {
   return !!(r && typeof r.score === 'number' && String(r.opinion ?? '').trim());
 }
