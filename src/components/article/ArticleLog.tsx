@@ -1,8 +1,13 @@
-import type { ArticleHistory as ArticleHistoryType, EventTypeChoices } from "@/services/articleServices";
+import type {
+  ArticleHistoryItem,
+  EventTypeChoices,
+} from '@/services/articleServices';
 import { Item, ItemContent, ItemHeader, ItemTitle, ItemDescription } from "@/components/ui/item";
 
 // Textos descriptivos para replicar el diseño de la imagen según el evento
-const EVENT_CONFIG: Record<EventTypeChoices, { title: string; defaultDescription: string }> = {
+const EVENT_CONFIG: Partial<
+  Record<EventTypeChoices, { title: string; defaultDescription: string }>
+> = {
   draft_created: {
     title: "Borrador creado",
     defaultDescription: "Se creó un nuevo borrador del artículo.",
@@ -42,7 +47,7 @@ function formatDate(dateString: string): string {
 }
 
 interface ArticleLogProps {
-  log: ArticleHistoryType;
+  log: ArticleHistoryItem;
 }
 
 export function ArticleLog({ log }: ArticleLogProps) {
@@ -65,6 +70,24 @@ export function ArticleLog({ log }: ArticleLogProps) {
         <ItemDescription className="text-sm font-medium text-slate-600">
           {config.defaultDescription}
         </ItemDescription>
+        {log.created_by ? (
+        <p className="text-sm text-slate-600">
+          Realizado por: <strong>{log.created_by.full_name}</strong>
+          {' · '}{log.created_by.email}
+        </p>
+      ) : (
+        <p className="text-sm text-slate-500">
+          Autor del evento no registrado
+        </p>
+      )}
+
+      {log.reviewed_by &&
+        log.reviewed_by.id !== log.created_by?.id && (
+          <p className="text-sm text-slate-600">
+            Revisor relacionado: <strong>{log.reviewed_by.full_name}</strong>
+            {' · '}{log.reviewed_by.email}
+          </p>
+        )}
       </ItemContent>
     </Item>
   );

@@ -1,15 +1,23 @@
-import { useEffect, useMemo, useState } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { Link, useParams } from '@tanstack/react-router'
 import {
   Activity,
   ArrowLeft,
   ChevronDown,
+  ChevronRight,
   ClipboardCheck,
   FileText,
   Gavel,
   Pencil,
   Search,
   Upload,
+  X,
   type LucideIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -36,11 +44,13 @@ interface EventGroup {
   events: ActivityEvent[]
 }
 
+/* Campos extra que el backend debería enviar (todos opcionales). */
 type ActivityEvent = UserActivityEvent & {
   description?: string | null
   review?: { id: number } | null
   article: { id?: number; type?: string | null; status?: string | null }
   conference?: { id?: number } | null
+  reviewed_by?: { id?: number; full_name?: string | null } | null
 }
 
 type ActivityUser = NonNullable<UserActivityResponse['user']> & {
@@ -84,6 +94,12 @@ const categories: Array<{
     label: 'Revisiones',
     pill: 'border-sky-200 bg-sky-50 text-sky-800',
     dot: 'bg-sky-500',
+  },
+  {
+    value: 'verdicts',
+    label: 'Veredictos',
+    pill: 'border-violet-200 bg-violet-50 text-violet-800',
+    dot: 'bg-violet-500',
   },
 ]
 
@@ -162,46 +178,54 @@ const articleStatusLabels: Record<string, string> = {
   rejected: 'Rechazado',
 }
 
-function getEventCategory(
-  eventType: string,
-): Exclude<ActivityCategory, 'all'> {
-  if (eventType === 'draft_created' || eventType === 'submitted') {
-    return 'loads'
+function eventHeadline(event: ActivityEvent, viewedUserId?: number): string {
+  const title = `«${event.article.title}»`
+
+  if (event.event_type === 'reviewer_assigned') {
+    const actor = event.user?.full_name
+    const assignee = event.reviewed_by?.full_name
+
+    if (
+      viewedUserId !== undefined &&
+      event.reviewed_by?.id === viewedUserId
+    ) {
+      return `Recibiste una asignación de revisión${
+        actor ? ` de ${actor}` : ''
+      } para el artículo ${title}.`
+    }
+
+    if (actor && assignee) {
+      return `${actor} asignó una revisión a ${assignee} para el artículo ${title}.`
+    }
+
+    if (assignee) {
+      return `Se asignó una revisión a ${assignee} para el artículo ${title}.`
+    }
+
+    if (actor) {
+      return `${actor} asignó una revisión para el artículo ${title}.`
+    }
+
+    return `Se asignó una revisión para el artículo ${title}.`
   }
 
-  if (eventType === 'article_edited' || eventType === 'review_updated') {
-    return 'edits'
-  }
-
-  if (eventType === 'final_verdict') {
-    return 'verdicts'
-  }
-
-  return 'reviews'
-}
-
-function eventHeadline(eventType: string, articleTitle: string): string {
-  const title = `"${articleTitle}"`
-
-  switch (eventType) {
+  switch (event.event_type) {
     case 'draft_created':
-      return `Creó borrador ${title}`
+      return `Creó el borrador del artículo ${title}.`
     case 'submitted':
-      return `Envió el artículo ${title} a revisión`
+      return `Envió el artículo ${title} a revisión.`
     case 'article_edited':
-      return `Actualizó metadatos y resumen en ${title}`
-    case 'reviewer_assigned':
-      return `Recibió una asignación de revisión para ${title}`
+      return `Actualizó el artículo ${title}.`
     case 'review_draft_saved':
-      return `Guardó una revisión de ${title}`
+      return `Guardó una revisión de ${title}.`
     case 'review_received':
-      return `Envió dictamen para ${title}`
+      return `Envió un dictamen para ${title}.`
     case 'review_updated':
-      return `Editó su dictamen en ${title}`
+      return `Editó su dictamen para ${title}.`
     case 'final_verdict':
-      return `Se registró el veredicto final de ${title}`
+      return `Se registró el veredicto final de ${title}.`
     default:
-      return `Actividad registrada en ${title}`
+      return `Actividad registrada en ${title}.`
   }
 }
 
@@ -233,40 +257,46 @@ function eventDescription(event: ActivityEvent): string {
   }
 }
 
-function eventContext(event: ActivityEvent): string {
-  const parts: string[] = []
+function eventDetails(
+  event: ActivityEvent,
+): Array<{ label: string; value: string }> {
+  const details: Array<{ label: string; value: string }> = []
 
   if (event.conference?.title) {
-    parts.push(event.conference.title)
+    details.push({ label: 'Conferencia', value: event.conference.title })
   }
 
   if (event.session?.title) {
-    parts.push(`Sesión ${event.session.title}`)
+    details.push({ label: 'Sesión', value: event.session.title })
   }
 
-  if (event.article.id !== undefined) {
-    parts.push(`Artículo #${event.article.id}`)
-  }
+  details.push({
+    label: 'Artículo',
+    value:
+      event.article.id !== undefined
+        ? `${event.article.title} (#${event.article.id})`
+        : event.article.title,
+  })
 
   if (event.review?.id !== undefined) {
-    parts.push(`Revisión #${event.review.id}`)
+    details.push({ label: 'Revisión', value: `#${event.review.id}` })
   }
 
-  if (event.event_type === 'submitted' && event.article.type) {
-    parts.push(
-      `Tipo: ${articleTypeLabels[event.article.type] ?? event.article.type}`,
-    )
+  if (event.article.type) {
+    details.push({
+      label: 'Tipo',
+      value: articleTypeLabels[event.article.type] ?? event.article.type,
+    })
   }
 
-  if (event.event_type === 'draft_created' && event.article.status) {
-    parts.push(
-      `Estado actual: ${
-        articleStatusLabels[event.article.status] ?? event.article.status
-      }`,
-    )
+  if (event.article.status) {
+    details.push({
+      label: 'Estado actual',
+      value: articleStatusLabels[event.article.status] ?? event.article.status,
+    })
   }
 
-  return parts.join(' · ')
+  return details
 }
 
 function eventLink(event: ActivityEvent): { label: string; href: string } | null {
@@ -384,6 +414,7 @@ export function ActivityTimeline({
   const [page, setPage] = useState(1)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [selectedEvent, setSelectedEvent] = useState<ActivityEvent | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -448,6 +479,8 @@ export function ActivityTimeline({
     null) as ActivityUser | null
   const isUserView = userId !== undefined && !compact
   const showBack = backToUsers ?? isUserView
+  /* El usuario de cada evento solo se muestra en la vista global. */
+  const showPerformer = userId === undefined
   const initials = user ? getInitials(user.full_name) : ''
   const firstName = user?.full_name.trim().split(/\s+/)[0]
 
@@ -609,12 +642,14 @@ export function ActivityTimeline({
                 ) : (
                   <>
                     <h1 className="text-lg font-bold text-slate-900">
-                      {compact ? 'Mi actividad reciente' : 'Registro de actividad'}
+                      {compact
+                        ? 'Mi actividad reciente'
+                        : 'Registro de actividad'}
                     </h1>
                     <p className="mt-1 text-sm text-slate-500">
                       {compact
                         ? 'Tus acciones más recientes'
-                        : 'Acciones recientes realizadas por los usuarios'}
+                        : 'Cargas, ediciones, revisiones y veredictos, ordenados por fecha.'}
                     </p>
                   </>
                 )}
@@ -789,10 +824,9 @@ export function ActivityTimeline({
                       const meta = eventMeta[event.event_type] ?? defaultMeta
                       const tone = toneStyles[meta.tone]
                       const Icon = meta.icon
-                      const context = eventContext(event)
-                      const link = eventLink(event)
                       const isFirst = index === 0
                       const isLast = index === group.events.length - 1
+                      const isSelected = selectedEvent?.id === event.id
 
                       return (
                         <div key={event.id} className="relative pl-9">
@@ -811,50 +845,84 @@ export function ActivityTimeline({
                             <span className="size-2 rounded-full bg-current" />
                           </span>
 
-                          <article className="rounded-lg border border-slate-200 bg-slate-50/60 px-3.5 py-3">
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-                                <span
-                                  className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold ${tone.badge}`}
-                                >
-                                  <Icon className="size-3" aria-hidden="true" />
-                                  {meta.label}
-                                </span>
-                                <h4 className="text-[13px] font-bold leading-snug text-slate-900">
-                                  {eventHeadline(
-                                    event.event_type,
-                                    event.article.title,
+                          <article
+                            className={`rounded-lg border transition-all duration-150 ${
+                              isSelected
+                                ? 'border-teal-600 bg-teal-50 shadow-md ring-2 ring-teal-600/25'
+                                : 'border-slate-200 bg-white hover:border-teal-400 hover:bg-teal-50/50 hover:shadow-sm'
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              aria-haspopup="dialog"
+                              aria-expanded={isSelected}
+                              className="block w-full rounded-lg px-3.5 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+                              onClick={() => setSelectedEvent(event)}
+                            >
+                              {showPerformer && (
+                                <span className="mb-2.5 flex items-center justify-between gap-3 border-b border-slate-200/80 pb-2.5">
+                                  {event.user ? (
+                                    <span className="flex min-w-0 items-center gap-2">
+                                      <span
+                                        className="flex size-6 shrink-0 items-center justify-center rounded-full bg-blue-500 text-[10px] font-bold text-white"
+                                        aria-hidden="true"
+                                      >
+                                        {getInitials(event.user.full_name)}
+                                      </span>
+                                      <span className="min-w-0 truncate text-xs text-slate-500">
+                                        <span className="font-semibold text-slate-900">
+                                          {event.user.full_name}
+                                        </span>
+                                        <span className="hidden sm:inline">
+                                          {' · '}
+                                          {event.user.email}
+                                        </span>
+                                      </span>
+                                    </span>
+                                  ) : (
+                                    <span className="text-xs italic text-slate-400">
+                                      Usuario del evento no registrado
+                                    </span>
                                   )}
-                                </h4>
-                              </div>
 
-                              <time
-                                dateTime={event.created_at}
-                                className="shrink-0 text-[11px] text-slate-500"
-                              >
-                                {formatDateTime(event.created_at)}
-                              </time>
-                            </div>
-
-                            <p className="mt-1.5 text-xs text-slate-600">
-                              {eventDescription(event)}
-                            </p>
-
-                            {(context || link) && (
-                              <div className="mt-1.5 flex items-end justify-between gap-3">
-                                <p className="text-[11px] text-slate-500">
-                                  {context}
-                                </p>
-                                {link && (
-                                  <a
-                                    href={link.href}
-                                    className="shrink-0 text-[11px] font-semibold text-slate-800 hover:text-teal-700 hover:underline"
+                                  <time
+                                    dateTime={event.created_at}
+                                    className="shrink-0 text-[11px] text-slate-500"
                                   >
-                                    {link.label} →
-                                  </a>
-                                )}
-                              </div>
-                            )}
+                                    {formatDateTime(event.created_at)}
+                                  </time>
+                                </span>
+                              )}
+
+                              <span className="flex items-start justify-between gap-3">
+                                <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+                                  <span
+                                    className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold ${tone.badge}`}
+                                  >
+                                    <Icon className="size-3" aria-hidden="true" />
+                                    {meta.label}
+                                  </span>
+                                  <span className="min-w-0 text-[13px] font-bold leading-snug text-slate-900">
+                                    {eventHeadline(event, userId)}
+                                  </span>
+                                </span>
+
+                                <span className="flex shrink-0 items-center gap-1.5">
+                                  {!showPerformer && (
+                                    <time
+                                      dateTime={event.created_at}
+                                      className="text-[11px] text-slate-500"
+                                    >
+                                      {formatDateTime(event.created_at)}
+                                    </time>
+                                  )}
+                                  <ChevronRight
+                                    className="size-4 text-slate-400"
+                                    aria-hidden="true"
+                                  />
+                                </span>
+                              </span>
+                            </button>
                           </article>
                         </div>
                       )
@@ -890,7 +958,152 @@ export function ActivityTimeline({
           )}
         </Card>
       </div>
+
+      {selectedEvent && (
+        <EventDetailModal
+          event={selectedEvent}
+          showPerformer={showPerformer}
+          viewedUserId={userId}
+          onClose={() => setSelectedEvent(null)}
+        />
+      )}
     </section>
+  )
+}
+
+function EventDetailModal({
+  event,
+  showPerformer,
+  viewedUserId,
+  onClose,
+}: {
+  event: ActivityEvent
+  showPerformer: boolean
+  viewedUserId?: number
+  onClose: () => void
+}) {
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const onCloseRef = useRef(onClose)
+  const meta = eventMeta[event.event_type] ?? defaultMeta
+  const tone = toneStyles[meta.tone]
+  const Icon = meta.icon
+  const details = eventDetails(event)
+  const link = eventLink(event)
+
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
+
+  useEffect(() => {
+    const previouslyFocused = document.activeElement as HTMLElement | null
+    const previousOverflow = document.body.style.overflow
+
+    document.body.style.overflow = 'hidden'
+    closeRef.current?.focus()
+
+    function handleKeyDown(keyEvent: KeyboardEvent) {
+      if (keyEvent.key === 'Escape') {
+        onCloseRef.current()
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      document.body.style.overflow = previousOverflow
+      previouslyFocused?.focus()
+    }
+  }, [])
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 sm:items-center sm:p-4"
+      onClick={(clickEvent) => {
+        if (clickEvent.target === clickEvent.currentTarget) {
+          onClose()
+        }
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="activity-event-title"
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white shadow-xl sm:rounded-2xl"
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
+          <div className="min-w-0 space-y-2">
+            <span
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold ${tone.badge}`}
+            >
+              <Icon className="size-3" aria-hidden="true" />
+              {meta.label}
+            </span>
+            <h2
+              id="activity-event-title"
+              className="text-sm font-bold leading-snug text-slate-900"
+            >
+              {eventHeadline(event, viewedUserId)}
+            </h2>
+            <p className="text-xs text-slate-500">
+              <time dateTime={event.created_at}>
+                {formatDateTime(event.created_at)}
+              </time>
+              {showPerformer && event.user
+                ? ` · ${event.user.full_name} · ${event.user.email}`
+                : ''}
+            </p>
+          </div>
+
+          <button
+            ref={closeRef}
+            type="button"
+            aria-label="Cerrar"
+            className="shrink-0 rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+            onClick={onClose}
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="space-y-4 px-5 py-4">
+          <section>
+            <h3 className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+              Descripción
+            </h3>
+            <p className="text-sm text-slate-700">{eventDescription(event)}</p>
+          </section>
+
+          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {details.map((detail) => (
+              <div
+                key={detail.label}
+                className={detail.label === 'Artículo' ? 'sm:col-span-2' : ''}
+              >
+                <dt className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                  {detail.label}
+                </dt>
+                <dd className="mt-0.5 text-sm text-slate-800">{detail.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 px-5 py-3">
+          <Button type="button" variant="outline" size="sm" onClick={onClose}>
+            Cerrar
+          </Button>
+          {link && (
+            <a
+              href={link.href}
+              className="inline-flex h-8 items-center rounded-md bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+            >
+              {link.label} →
+            </a>
+          )}
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -903,7 +1116,7 @@ function FilterSelect({
   label: string
   value: string
   onChange: (value: string) => void
-  children: React.ReactNode
+  children: ReactNode
 }) {
   return (
     <div className="relative">

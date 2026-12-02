@@ -357,6 +357,11 @@ export interface UserActivityEvent {
     id: number
     title: string
   } | null
+  reviewed_by: {
+    id: number;
+    full_name: string;
+    email: string;
+  } | null;
 }
 
 export interface UserActivityResponse {
@@ -378,6 +383,7 @@ export interface ActivityFilters {
   search?: string
   category?: ActivityCategory
   conference_id?: number
+  days?: number;
   page?: number
   size?: number
 }
