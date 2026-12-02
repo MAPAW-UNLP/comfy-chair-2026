@@ -91,16 +91,19 @@ export function NavConference({
           </DropdownMenuTrigger>
 
           <DropdownMenuContent align="end" className="bg-slate-900 border-slate-800 text-white min-w-[160px] z-50">
-            {/* Opciones propias del rol (ej: Mis artículos) */}
-            {opciones.map((link) => (
-              <DropdownMenuItem key={link.to} asChild className="focus:bg-slate-800 focus:text-white cursor-pointer">
-                <Link to={link.to} className="w-full block px-2 py-1.5 text-sm">
-                  {link.label}
-                </Link>
-              </DropdownMenuItem>
-            ))}
-
-            {opciones.length > 0 && <DropdownMenuSeparator className="bg-slate-800" />}
+            {/* Opciones propias del rol: solo en mobile (en desktop ya están en la barra) */}
+            {opciones.length > 0 && (
+              <div className="md:hidden">
+                {opciones.map((link) => (
+                  <DropdownMenuItem key={link.to} asChild className="focus:bg-slate-800 focus:text-white cursor-pointer">
+                    <Link to={link.to} className="w-full block px-2 py-1.5 text-sm">
+                      {link.label}
+                    </Link>
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator className="bg-slate-800" />
+              </div>
+            )}
 
             {/* Sección Cambiar rol */}
             {otherRoles.length > 0 && (

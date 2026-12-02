@@ -61,7 +61,7 @@ const RootLayoutContent = () => {
     } else if (normalizedRole === 'revisor') {
       navigate({ to: '/reviewer' });
     }else if (normalizedRole === 'chair') {
-      navigate({ to: '/chairs/select-session' });
+      navigate({ to: `/chairs/conference/${selectedRole.conferenceId}/sessions` });
     }
   };
 
