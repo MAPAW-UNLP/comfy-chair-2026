@@ -168,6 +168,30 @@ export async function getSessionPeriods(sessionId: number): Promise<SessionPerio
   return data;
 }
 
+export type DemoState = 'upcoming' | 'open' | 'closed';
+
+export interface DemoPeriod {
+  start: string | null;
+  end: string | null;
+  state: DemoState;
+}
+
+export type DemoPeriods = Record<'bidding' | 'review', DemoPeriod>;
+
+export type DemoPeriodsPayload =
+  | { period: keyof DemoPeriods; state: DemoState }
+  | Record<string, string | null>;
+
+export async function getDemoPeriods(): Promise<DemoPeriods> {
+  const { data } = await api.get<DemoPeriods>('/api/reviewer/demo/periods/');
+  return data;
+}
+
+export async function updateDemoPeriods(payload: DemoPeriodsPayload): Promise<DemoPeriods> {
+  const { data } = await api.patch<DemoPeriods>('/api/reviewer/demo/periods/', payload);
+  return data;
+}
+
 function isFilledReview(r: Partial<Review> | null | undefined) {
   return !!(r && typeof r.score === 'number' && String(r.opinion ?? '').trim());
 }

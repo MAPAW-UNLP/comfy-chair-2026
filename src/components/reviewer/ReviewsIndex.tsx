@@ -22,6 +22,7 @@ import { getErrorStatus } from "@/components/reviewer/invitations/invitationsQue
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Progress } from "../ui/progress";
+import DemoPanel from "./DemoPanel";
 import ReviewerConferenceSwitcher from "./ReviewerConferenceSwitcher";
 import { BackButton } from "@/components/reviewer/BackButton";
 
@@ -172,7 +173,8 @@ function ArticleCard({
   flashing,
 }: ArticleCardProps) {
   const conf = STATUS_UI[article.status];
-  const { is_open, end } = article.period;
+  const { is_open, start, end } = article.period;
+  const notStarted = !is_open && !!start && Date.parse(start) > Date.now();
 
   return (
     <div
@@ -211,7 +213,9 @@ function ArticleCard({
               >
                 {conf.label}
               </span>
-              {!is_open ? (
+              {notStarted ? (
+                <Badge variant="secondary">Abre el {formatClose(start)}</Badge>
+              ) : !is_open ? (
                 <Badge variant="destructive">Plazo vencido</Badge>
               ) : end ? (
                 <Badge variant="secondary">Cierra el {formatClose(end)}</Badge>
@@ -525,6 +529,8 @@ export default function ReviewsIndex() {
           <ReviewerConferenceSwitcher />
         </div>
     </div>  
+
+      {auth.user && <DemoPanel />}
 
       <div className={`grid gap-4 ${nextDeadline ? "grid-cols-2" : "grid-cols-1"}`}>
         {/* No clickable */}
