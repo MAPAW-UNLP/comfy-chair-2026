@@ -16,13 +16,25 @@ const EVENT_CONFIG: Partial<
     title: "Artículo enviado a revisión",
     defaultDescription: "Se envió el artículo a revisión.",
   },
+  article_edited: {
+    title: "Artículo editado",
+    defaultDescription: "Se actualizaron los datos del artículo.",
+  },
   reviewer_assigned: {
     title: "Revisor asignado",
     defaultDescription: "Se ha asignado un revisor para el artículo.",
   },
+  review_draft_saved: {
+    title: "Revisión guardada",
+    defaultDescription: "Se guardó un borrador de la revisión del artículo.",
+  },
   review_received: {
     title: "Dictamen recibido",
     defaultDescription: "Se ha recibido un dictamen del artículo.",
+  },
+  review_updated: {
+    title: "Revisión editada",
+    defaultDescription: "Se actualizó una revisión del artículo.",
   },
   final_verdict: {
     title: "Veredicto final registrado",
@@ -51,7 +63,20 @@ interface ArticleLogProps {
 }
 
 export function ArticleLog({ log }: ArticleLogProps) {
-  const config = EVENT_CONFIG[log.event_type] || {
+  const verdictConfig =
+    log.event_type === "final_verdict" && log.verdict
+      ? {
+          title:
+            log.verdict === "accepted"
+              ? "Artículo aceptado"
+              : "Artículo rechazado",
+          defaultDescription:
+            log.verdict === "accepted"
+              ? "La decisión final fue aceptar el artículo."
+              : "La decisión final fue rechazar el artículo.",
+        }
+      : null;
+  const config = verdictConfig || EVENT_CONFIG[log.event_type] || {
     title: log.event_type,
     defaultDescription: "Evento de artículo registrado.",
   };
