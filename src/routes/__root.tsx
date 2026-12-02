@@ -2,7 +2,7 @@ import { createRootRoute, Link, Outlet, useNavigate } from '@tanstack/react-rout
 import { TanStackRouterDevtools } from '@tanstack/react-router-devtools';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { RoleProvider, useRole } from '@/contexts/RoleContext';
-import { Armchair, Bell, Menu } from 'lucide-react';
+import { Armchair, Bell, History, Menu } from 'lucide-react';
 import React, { useState, useMemo } from 'react';
 import { Toaster } from '@/components/ui/sonner';
 import { InvitationsNavLabel } from '@/components/reviewer/invitations/InvitationsNavLabel';
@@ -12,6 +12,13 @@ import { useQuery } from '@tanstack/react-query';
 import { getAllNotifications, getUserFullData } from '@/services/userServices';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@radix-ui/react-dropdown-menu';
 import { ChevronDown } from 'lucide-react';
+
+const activityHistoryLabel = (
+  <span className="inline-flex items-center gap-2">
+    <History className="size-4" aria-hidden="true" />
+    Historial de actividad
+  </span>
+)
 
 const RootLayoutContent = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -85,17 +92,39 @@ const RootLayoutContent = () => {
     ],
   };
 
-  const links = useMemo(() => {
-    if (!user) return [];
+    const links = useMemo(() => {
+    if (!user) return []
+
     const commonAuthLinks = [
       { to: '/conference/view', label: 'Conferencias' },
-    ];
-    if (user.role === 'admin') {
-      return [...commonAuthLinks, { to: '/users', label: 'Usuarios' }];
-    }
-    return commonAuthLinks;
-  }, [user]);
+    ]
 
+    const isAdmin = user.role === 'admin'
+    const isChair =
+      conferences?.some((conference) =>
+        conference.roles.some(
+          (role) => role.trim().toLowerCase() === 'chair',
+        ),
+      ) ?? false
+
+    if (isAdmin) {
+      return [
+        ...commonAuthLinks,
+        { to: '/users', label: 'Usuarios' },
+        { to: '/activity', label: activityHistoryLabel },
+      ]
+    }
+
+    if (isChair) {
+      return [
+        ...commonAuthLinks,
+        { to: '/activity', label: activityHistoryLabel },
+      ]
+    }
+
+    return commonAuthLinks
+  }, [user, conferences])
+  
   // Color de fondo del header y del menú lateral basado en el rol de admin
   const headerBgClass = user?.role === 'admin' ? 'bg-teal-900' : 'bg-slate-900';
 

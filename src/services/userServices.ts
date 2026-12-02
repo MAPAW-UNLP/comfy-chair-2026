@@ -337,3 +337,96 @@ export const getConferenceUsers = async (
 
   return response.data;
 };
+
+export type ActivityCategory =
+  | 'all'
+  | 'loads'
+  | 'edits'
+  | 'reviews'
+  | 'verdicts'
+
+export interface UserActivityEvent {
+  id: number
+  event_type: string
+  category: string
+  created_at: string
+  metadata: Record<string, unknown>
+  verdict: 'accepted' | 'rejected' | null
+  user: {
+    id: number
+    full_name: string
+    email: string
+  } | null
+  article: {
+    id: number
+    title: string
+  }
+  conference: {
+    id: number
+    title: string
+  } | null
+  session: {
+    id: number
+    title: string
+  } | null
+  reviewed_by: {
+    id: number;
+    full_name: string;
+    email: string;
+  } | null;
+}
+
+/**
+ * Opciones para los selects de conferencia y sesión.
+ * Opcional: si el backend lo envía, se usa en lugar de deducirlas de los eventos.
+ */
+export interface ActivityFilterOptions {
+  conferences: Array<{ id: number; title: string }>
+  sessions: Array<{ id: number; title: string; conference_id: number }>
+}
+
+export interface UserActivityResponse {
+  count: number
+  page: number
+  size: number
+  summary: {
+    total: number
+    loads: number
+    edits: number
+    reviews: number
+    verdicts: number
+  }
+  results: UserActivityEvent[]
+  user?: User & { is_active: boolean }
+  filters?: ActivityFilterOptions
+}
+
+export interface ActivityFilters {
+  search?: string
+  category?: ActivityCategory
+  conference_id?: number
+  session_id?: number
+  days?: number;
+  page?: number
+  size?: number
+}
+
+export async function getGlobalActivity(
+  filters: ActivityFilters = {},
+): Promise<UserActivityResponse> {
+  const { data } = await api.get<UserActivityResponse>('/user/activity/', {
+    params: filters,
+  })
+  return data
+}
+
+export async function getUserActivity(
+  userId: number,
+  filters: ActivityFilters = {},
+): Promise<UserActivityResponse> {
+  const { data } = await api.get<UserActivityResponse>(
+    `/user/${userId}/activity/`,
+    { params: filters },
+  )
+  return data
+}
