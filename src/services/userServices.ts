@@ -148,6 +148,15 @@ export const getUserFullData = async (): Promise<ProcessedConference[]> => {
   return processedConferences;
 }
 
+export const getUserConferences = async (
+  userId: number
+): Promise<UserConference[]> => {
+  const response = await api.get<{ conferences: UserConference[] }>(
+    `/user/${userId}/full-data/`
+  );
+  return response.data.conferences;
+}
+
 // Notification type enum
 export type NotificationType = "info" | "critical";
 
@@ -383,6 +392,7 @@ export interface ActivityFilters {
   search?: string
   category?: ActivityCategory
   conference_id?: number
+  session_id?: number
   days?: number;
   page?: number
   size?: number

@@ -32,6 +32,8 @@ import {
 
 interface ActivityTimelineProps {
   userId?: number
+  conferenceId?: number
+  sessionId?: number
   compact?: boolean
   backToUsers?: boolean
   /** Datos del usuario (opcional). Se usan si la API no devuelve `user`. */
@@ -394,6 +396,8 @@ function getInitials(fullName: string): string {
 
 export function ActivityTimeline({
   userId: userIdProp,
+  conferenceId,
+  sessionId,
   compact = false,
   backToUsers,
   user: userProp,
@@ -429,6 +433,8 @@ export function ActivityTimeline({
           category,
           page,
           size: PAGE_SIZE,
+          ...(conferenceId !== undefined ? { conference_id: conferenceId } : {}),
+          ...(sessionId !== undefined ? { session_id: sessionId } : {}),
           ...(!compact && days > 0 ? { days } : {}),
         }
 
@@ -472,7 +478,7 @@ export function ActivityTimeline({
     return () => {
       cancelled = true
     }
-  }, [userId, search, category, days, page, compact])
+  }, [userId, conferenceId, sessionId, search, category, days, page, compact])
 
   const user = ((data?.user as ActivityUser | null | undefined) ??
     userProp ??
@@ -558,7 +564,11 @@ export function ActivityTimeline({
       >
         {isUserView && showBack && (
           <nav className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-            <Link to="/users" className="hover:text-teal-700 hover:underline">
+            <Link
+              to="/users"
+              search={{ deshabilitar: undefined }}
+              className="hover:text-teal-700 hover:underline"
+            >
               Usuarios
             </Link>
             <span aria-hidden="true">›</span>
@@ -678,7 +688,7 @@ export function ActivityTimeline({
               )}
 
               {isUserView && showBack && (
-                <Link to="/users">
+                <Link to="/users" search={{ deshabilitar: undefined }}>
                   <Button type="button" variant="outline" size="sm">
                     <ArrowLeft className="mr-1.5 size-3.5" aria-hidden="true" />
                     Volver
@@ -693,6 +703,7 @@ export function ActivityTimeline({
           <Link
             to="/activity/$userId"
             params={{ userId: String(userId) }}
+            search={{ conferenceId, sessionId }}
             className="inline-block text-sm font-semibold text-teal-700 hover:underline"
           >
             Ver historial completo →

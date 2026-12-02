@@ -2,6 +2,7 @@ import axios from 'axios'
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { UserActivityPickerDialog } from '@/components/activity/UserActivityPickerDialog'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -320,6 +321,7 @@ function UsersPage() {
   const [statusFilter, setStatusFilter] = useState<UserStatusFilter>('all')
   const [currentPage, setCurrentPage] = useState(1)
   const [dialogState, setDialogState] = useState<DisableDialogState | null>(null)
+  const [activityUser, setActivityUser] = useState<User | null>(null)
   const [isCheckingDisable, setIsCheckingDisable] = useState(false)
   const [updatingUserId, setUpdatingUserId] = useState<number | null>(null)
   const [requestingSessionId, setRequestingSessionId] = useState<number | null>(null)
@@ -744,12 +746,7 @@ function UsersPage() {
                         isUpdating={updatingUserId === listedUser.id}
                         onDisable={() => void checkBeforeDisable(listedUser)}
                         onEnable={() => void handleEnable(listedUser)}
-                        onHistory={() =>
-                          void navigate({
-                            to: '/activity/$userId',
-                            params: { userId: String(listedUser.id) },
-                          })
-                        }
+                        onHistory={() => setActivityUser(listedUser)}
                       />
                     ))}
                   </tbody>
@@ -765,12 +762,7 @@ function UsersPage() {
                     isUpdating={updatingUserId === listedUser.id}
                     onDisable={() => void checkBeforeDisable(listedUser)}
                     onEnable={() => void handleEnable(listedUser)}
-                    onHistory={() =>
-                      void navigate({
-                        to: '/activity/$userId',
-                        params: { userId: String(listedUser.id) },
-                      })
-                    }
+                    onHistory={() => setActivityUser(listedUser)}
                   />
                 ))}
               </div>
@@ -1065,6 +1057,13 @@ function UsersPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <UserActivityPickerDialog
+        user={activityUser}
+        open={activityUser !== null}
+        onOpenChange={(open) => {
+          if (!open) setActivityUser(null)
+        }}
+      />
     </div>
   )
 }
