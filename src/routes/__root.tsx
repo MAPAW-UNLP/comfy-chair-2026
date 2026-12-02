@@ -13,6 +13,7 @@ import { getAllNotifications, getUserFullData } from '@/services/userServices';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@radix-ui/react-dropdown-menu';
 import { ChevronDown } from 'lucide-react';
 import NotFoundPage from '@/components/error/NotFoundPage';
+import { Badge } from '@/components/ui/badge';
 
 const RootLayoutContent = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -20,6 +21,7 @@ const RootLayoutContent = () => {
   const { selectedRole, setSelectedRole, clearSelectedRole } = useRole();
   const navigate = useNavigate();
 
+  const isAdmin = user?.role === 'admin';
   const { data: conferences } = useQuery({
     queryKey: ['user-full-data'],
     queryFn: getUserFullData,
@@ -76,7 +78,6 @@ const RootLayoutContent = () => {
     chair: [
       { to: '/article/select', label: 'Artículos' },
       { to: '/review/chair/reviewed', label: 'Revisores' },
-      { to: '/chairs/panel-session', label: 'Panel de Sesión' },
     ],
     admin: [
       { to: '/reviewer/', label: 'Revisor' },
@@ -99,7 +100,7 @@ const RootLayoutContent = () => {
   }, [user]);
 
   // Color de fondo del header y del menú lateral basado en el rol de admin
-  const headerBgClass = user?.role === 'admin' ? 'bg-teal-900' : 'bg-slate-900';
+  const headerBgClass = isAdmin ? 'bg-teal-900' : 'bg-slate-900';
 
   return (
     <div className="flex flex-col h-screen">
@@ -149,6 +150,9 @@ const RootLayoutContent = () => {
           <div className="hidden xl:flex items-center gap-4 z-10">
             {user ? (
               <>
+                {isAdmin && (
+                  <Badge className="bg-yellow-500 text-yellow-950">ADMIN</Badge>
+                )}
                 <Link to="/notifications" className="p-1.5 hover:bg-black/20 rounded-full relative transition-colors" onClick={clearSelectedRole}>
                   <Bell className="h-5 w-5" />
                   {unreadCount > 0 && (

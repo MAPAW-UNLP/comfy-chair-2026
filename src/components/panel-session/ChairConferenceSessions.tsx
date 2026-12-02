@@ -2,9 +2,38 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, Calendar, Loader2, Settings, Users } from 'lucide-react';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { getConferenceById, type Conference } from '@/services/conferenceServices';
-import { getSessionsByConference, type Session } from '@/services/sessionServices';
+import { getAccessibleSessionsByConference, type Session } from '@/services/sessionServices';
 import { useAuth } from '@/contexts/AuthContext';
 import { canManageSessions } from '@/components/conference/sessionPermissions';
+
+interface StoredSelectedRole {
+  role: string;
+  conferenceId: number;
+  conferenceName: string;
+}
+
+const SELECTED_ROLE_KEY = 'comfychair:selectedRole';
+
+function getStoredSelectedRole(): StoredSelectedRole | null {
+  try {
+    const raw = localStorage.getItem(SELECTED_ROLE_KEY);
+    if (!raw) return null;
+
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      'role' in parsed &&
+      typeof parsed.role === 'string'
+    ) {
+      return parsed as StoredSelectedRole;
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 export function ChairConferenceSessions() {
   const { conferenceId } = useParams({ strict: false });
@@ -15,20 +44,23 @@ export function ChairConferenceSessions() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!conferenceId) return;
+ useEffect(() => {
+  if (!conferenceId) return;
 
-    Promise.all([
-      getConferenceById(Number(conferenceId)),
-      getSessionsByConference(Number(conferenceId)),
-    ])
-      .then(([conferenceData, sessionData]) => {
-        setConference(conferenceData);
-        setSessions(sessionData);
-      })
-      .catch(() => setError('No se pudieron cargar las sesiones.'))
-      .finally(() => setLoading(false));
-  }, [conferenceId]);
+  Promise.all([
+    getConferenceById(Number(conferenceId)),
+    getAccessibleSessionsByConference(Number(conferenceId)),
+  ])
+    .then(([conferenceData, sessionData]) => {
+      setConference(conferenceData);
+      setSessions(sessionData);
+    })
+    .catch(() => setError('No se pudieron cargar las sesiones.'))
+    .finally(() => setLoading(false));
+}, [conferenceId]);
+
+  const selectedRole = getStoredSelectedRole();
+  const isChairRole = selectedRole?.role === 'chair';
 
   const canConfigurePeriods = canManageSessions(user, conference);
 
@@ -53,14 +85,17 @@ export function ChairConferenceSessions() {
   return (
     <div className="min-h-full bg-slate-50">
       <main className="mx-auto max-w-5xl px-6 py-8 md:px-12">
-        <button
-          type="button"
-          onClick={() => navigate({ to: '/chairs/select-session' })}
-          className="mb-8 inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-indigo-600"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Volver a conferencias
-        </button>
+        {!isChairRole && (
+          <button
+            type="button"
+            onClick={() => navigate({ to: '/chairs/select-session' })}
+            className="mb-8 inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-indigo-600"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Volver a conferencias
+          </button>
+        )}
+
         <div className="mb-8 flex items-start justify-between gap-4 rounded-2xl bg-slate-900 p-8 text-white">
           <div>
             <p className="text-sm font-medium uppercase tracking-[0.2em] text-indigo-300">

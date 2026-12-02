@@ -13,7 +13,7 @@ export const Route = createFileRoute('/_auth/dashboard/')({
 
 function DashboardPage() {
   const [savingRoleMsg, setSavingRoleMsg] = useState<string | null>(null)
-
+  
 
   const navigate = useNavigate()
 
@@ -70,7 +70,7 @@ function DashboardPage() {
     }
 
     if (roleKey === 'chair') {
-      navigate({ to: '/chairs/select-session' })
+      handleConferenceClick(conference.conference_id);
       return
     }
 

@@ -20,12 +20,14 @@ import { useFetchConferences } from '@/hooks/Grupo1/useFetchConferences';
 
 type SearchParams = {
   conferenceId?: number;
+  sessionId?: number;
 };
 
 export const Route = createFileRoute('/_auth/article/create')({
   component: RouteComponent,
   validateSearch: (search: Record<string, unknown>): SearchParams => ({
     conferenceId: search.conferenceId ? Number(search.conferenceId) : undefined,
+    sessionId: search.sessionId ? Number(search.sessionId) : undefined,
   }),
 })
 
@@ -34,6 +36,7 @@ function RouteComponent() {
   // Usuario Actual
   const { user } = useRouteContext({ from: '/_auth/article/create' });
   const { conferenceId } = Route.useSearch();
+  const { sessionId } = Route.useSearch();
 
   // Hooks
   const { userList, loadingUsers } = useFetchUsers();
@@ -55,7 +58,7 @@ function RouteComponent() {
   return (
     <div className="flex flex-wrap gap-4 mx-4 my-4 justify-center">
       {/* Le envío al form la lista de conferencias y la lista de usuarios */}
-      <ArticleForm conferences={conferenceList} users={userList} userId={Number(user.id)} fixedConferenceId={conferenceId} />
+      <ArticleForm conferences={conferenceList} users={userList} userId={Number(user.id)} fixedConferenceId={conferenceId} fixedSessionId={sessionId} />
     </div>
   );
 

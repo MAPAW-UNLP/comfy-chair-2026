@@ -55,6 +55,7 @@ type ArticleFormProps = {
   article? : Article;
   userId : number
   fixedConferenceId? : number;
+  fixedSessionId? : number;
 };
 
 // Campos que el backend devuelve en los errores 400 y su equivalente en el form
@@ -69,7 +70,7 @@ const backendFieldMap: Partial<Record<string, keyof ArticleFormData>> = {
 };
 
 //Cuerpo del Componente
-const ArticleForm : React.FC<ArticleFormProps> = ({ conferences, users, editMode, article, userId, fixedConferenceId }) => {
+const ArticleForm : React.FC<ArticleFormProps> = ({ conferences, users, editMode, article, userId, fixedConferenceId, fixedSessionId }) => {
 
   // Navegacion
   const navigate = useNavigate();
@@ -106,7 +107,7 @@ const ArticleForm : React.FC<ArticleFormProps> = ({ conferences, users, editMode
   const [abstract, setAbstract] = useState<string>("");
   const [articleType, setArticleType] = useState<string>("regular");
   const [selectedConference, setSelectedConference] = useState< number | null>(fixedConferenceId ?? null);
-  const [selectedSession, setSelectedSession] = useState<string | null>(null);
+  const [selectedSession, setSelectedSession] = useState<string | null>(fixedSessionId ? String(fixedSessionId) : null);
   const [authors, setAuthors] = useState<User[]>([]);
   const [correspondingAuthor, setCorrespondingAuthor] = useState<string>("");
 
@@ -547,20 +548,29 @@ const ArticleForm : React.FC<ArticleFormProps> = ({ conferences, users, editMode
     if (selectedConference) {
       setLoadingSessions(true);
 
-      getSessionsByConferenceGrupo1(Number(selectedConference)).then((data) => {
-        setSessions(data);
-        if (editMode && article?.session && article.session.conference?.id === selectedConference) {
-          setSelectedSession(String(article.session.id));
-        } else {
-          setSelectedSession(null);
-        }
-      }).catch((err) => console.error("Error cargando sesiones:", err)).finally(() => setLoadingSessions(false));
-
+      getSessionsByConferenceGrupo1(Number(selectedConference))
+        .then((data) => {
+          setSessions(data);
+          if (editMode && article?.session && article.session.conference?.id === selectedConference) {
+            setSelectedSession(String(article.session.id));
+          } else if (
+            !editMode &&
+            fixedSessionId &&
+            selectedConference === fixedConferenceId &&
+            data.some((s) => s.id === fixedSessionId)
+          ) {
+            setSelectedSession(String(fixedSessionId));
+          } else {
+            setSelectedSession(null);
+          }
+        })
+        .catch((err) => console.error("Error cargando sesiones:", err))
+        .finally(() => setLoadingSessions(false));
     } else {
       setSessions([]);
       setSelectedSession(null);
     }
-  }, [selectedConference, editMode, article]);
+  }, [selectedConference, editMode, article, fixedConferenceId, fixedSessionId]);
 
   const availableUsers = users.filter(u =>
     !authors.some(a => a.id === u.id)

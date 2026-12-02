@@ -42,6 +42,9 @@ export function NavConference({
     if (role === 'revisor') {
       return '/reviewer';
     }
+    if (role === 'chair') {
+      return `/chairs/conference/${conferenceId}/sessions`;
+    }
     return `/articles/${conferenceId}`;
   };
 

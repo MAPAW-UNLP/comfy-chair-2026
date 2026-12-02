@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { axiosInstance as api } from '@/services/api';
 import { deleteSession, type Session } from '@/services/sessionServices';
-import { Loader2, Trash2 } from 'lucide-react';
+import { Loader2, Plus, Trash2 } from 'lucide-react';
 import { Route } from '@/routes/_auth/conference/session/$id';
 import { formatearFecha } from './AConference';
 import { Button } from '../ui/button';
@@ -227,7 +227,19 @@ function ASession() {
         ) : (
           <>
             <div className="flex flex-col gap-3">
-              <h2 className="text-1xl font-bold">Artículos</h2>
+              <div>
+                <h2 className="text-1xl font-bold">Artículos</h2>
+                <div className="flex w-full sm:w-auto sm:justify-end">
+                  <Button
+                    size={'lg'}
+                    onClick={() => navigate({ to: '/article/create', search: { conferenceId: conferenceId, sessionId: session?.id } })}
+                    className="w-full cursor-pointer text-base sm:w-auto"
+                  >
+                    <Plus size={16} />
+                    Crear artículo
+                  </Button>
+                </div>
+              </div>
               <SearchBar
                 datos={articles}
                 setResultados={setFilteredArticles}

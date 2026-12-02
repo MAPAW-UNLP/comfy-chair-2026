@@ -102,7 +102,7 @@ function ConferenceApp() {
             </TabsTrigger>
           </TabsList>
         </Tabs>
-        <div className="flex w-full sm:w-auto sm:justify-end">
+        {esAdmin && <div className="flex w-full sm:w-auto sm:justify-end">
           <Button
             size={'lg'}
             onClick={irAltaConferencia}
@@ -111,7 +111,7 @@ function ConferenceApp() {
             <Plus size={16} />
             Conferencia
           </Button>
-        </div>
+        </div>}
       </div>
 
       <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
