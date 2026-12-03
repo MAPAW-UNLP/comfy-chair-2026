@@ -156,6 +156,8 @@ export const updateConferencePeriods = async (
     | 'bidding_end'
     | 'camera_ready_start'
     | 'camera_ready_end'
+    | 'sources_multiple'
+    | 'allowed_extensions'
   >,
   user_id: string
 ): Promise<Conference> => {
