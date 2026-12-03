@@ -39,11 +39,28 @@ const STATES: { value: DemoState; label: string }[] = [
 export default function DemoPanel() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const queryClient = useQueryClient();
-  const { data } = useQuery({
+  const { data, error, isLoading } = useQuery({
     queryKey: DEMO_QUERY_KEY,
     queryFn: getDemoPeriods,
     retry: false,
   });
+
+  if (isLoading) {
+    return (
+      <div className="mb-6 rounded-2xl bg-amber-50 px-5 py-3 ring-1 ring-amber-200">
+        <p className="text-amber-900">Cargando panel de demo...</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    console.error("DemoPanel error:", error);
+    return (
+      <div className="mb-6 rounded-2xl bg-red-50 px-5 py-3 ring-1 ring-red-200">
+        <p className="text-red-900">Error al cargar datos de demo: {getBackendErrorMessage(error) || "Error desconocido"}</p>
+      </div>
+    );
+  }
 
   const applied = (message: string) => async (periods: DemoPeriods) => {
     queryClient.setQueryData(DEMO_QUERY_KEY, periods);
