@@ -1,22 +1,56 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { toast } from 'sonner';
+import { X } from 'lucide-react';
 import { getConferenceById, updateConferencePeriods, type Conference } from '@/services/conferenceServices';
 import { Button } from '@/components/ui/button';
 import CustomCalendar from '@/components/conference/CustomCalendar';
 import { useAuth } from '@/contexts/AuthContext';
 import { canManageSessions } from '@/components/conference/sessionPermissions';
+import type { ALLOWED_EXTENSIONS_CHOICES } from '@/components/conference/ConferenceApp';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 type Periods = {
-  submission_start: string;
-  submission_end: string;
-  review_start: string;
-  review_end: string;
-  bidding_start: string;
-  bidding_end: string;
-  camera_ready_start: string;
-  camera_ready_end: string;
+  submission_start: string | null;
+  submission_end: string | null;
+  review_start: string | null;
+  review_end: string | null;
+  bidding_start: string | null;
+  bidding_end: string | null;
+  camera_ready_start: string | null;
+  camera_ready_end: string | null;
+  sources_multiple: boolean;
+  allowed_extensions: ALLOWED_EXTENSIONS_CHOICES[];
 };
+
+const FORMATOS_PERMITIDOS: { value: ALLOWED_EXTENSIONS_CHOICES; label: string }[] = [
+  { value: 'pdf', label: 'PDF' },
+  { value: 'docx', label: 'DOCX' },
+  { value: 'txt', label: 'TXT' },
+];
+
+function normalizeExtensions(
+  value?: Conference['allowed_extensions'] | string | null
+): ALLOWED_EXTENSIONS_CHOICES[] {
+  if (Array.isArray(value)) {
+    return value.filter(Boolean) as ALLOWED_EXTENSIONS_CHOICES[];
+  }
+  if (typeof value === 'string' && value.trim()) {
+    return value
+      .split(',')
+      .map((ext) => ext.trim().toLowerCase().replace(/^\./, '') as ALLOWED_EXTENSIONS_CHOICES)
+      .filter(Boolean);
+  }
+  return ['pdf'];
+}
 
 function parseDate(value?: string | null): Date | undefined {
   if (!value) return undefined;
@@ -24,8 +58,8 @@ function parseDate(value?: string | null): Date | undefined {
   return new Date(year, month - 1, day);
 }
 
-function formatDate(value?: Date): string {
-  if (!value) return '';
+function formatDate(value?: Date): string | null {
+  if (!value) return null;
   const year = value.getFullYear();
   const month = String(value.getMonth() + 1).padStart(2, '0');
   const day = String(value.getDate()).padStart(2, '0');
@@ -45,6 +79,8 @@ export function ConferencePeriodsConfig() {
   const [biddingEnd, setBiddingEnd] = useState<Date>();
   const [cameraReadyStart, setCameraReadyStart] = useState<Date>();
   const [cameraReadyEnd, setCameraReadyEnd] = useState<Date>();
+  const [sourcesMultiple, setSourcesMultiple] = useState(false);
+  const [allowedExtensions, setAllowedExtensions] = useState<ALLOWED_EXTENSIONS_CHOICES[]>(['pdf']);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -85,6 +121,8 @@ export function ConferencePeriodsConfig() {
         setBiddingEnd(parseDate(data.bidding_end));
         setCameraReadyStart(parseDate(data.camera_ready_start));
         setCameraReadyEnd(parseDate(data.camera_ready_end));
+        setSourcesMultiple(Boolean(data.sources_multiple));
+        setAllowedExtensions(normalizeExtensions(data.allowed_extensions));
       })
       .catch(() => toast.error('No se pudo cargar la conferencia.'))
       .finally(() => setLoading(false));
@@ -98,6 +136,11 @@ export function ConferencePeriodsConfig() {
       return;
     }
 
+    if (allowedExtensions.length === 0) {
+      toast.error('Seleccioná al menos una extensión permitida.');
+      return;
+    }
+
     const periods: Periods = {
       submission_start: formatDate(submissionStart),
       submission_end: formatDate(submissionEnd),
@@ -107,6 +150,8 @@ export function ConferencePeriodsConfig() {
       bidding_end: formatDate(biddingEnd),
       camera_ready_start: formatDate(cameraReadyStart),
       camera_ready_end: formatDate(cameraReadyEnd),
+      sources_multiple: sourcesMultiple,
+      allowed_extensions: allowedExtensions,
     };
 
     if (
@@ -147,7 +192,8 @@ export function ConferencePeriodsConfig() {
       await updateConferencePeriods(conference.id, periods, String(user.id));
       toast.success('Configuración guardada.');
       goToSessions(String(conference.id));
-    } catch {
+    } catch (error) {
+      console.error('Error guardando configuración:', error);
       toast.error('No se pudo guardar la configuración.');
     } finally {
       setSaving(false);
@@ -173,6 +219,77 @@ export function ConferencePeriodsConfig() {
           Cierre
           <CustomCalendar date={submissionEnd} setDate={setSubmissionEnd} />
         </label>
+
+        <div className="border-t border-gray-200 pt-4">
+          <p className="mb-3 font-semibold">Parámetros de envío</p>
+          <div className="flex flex-col gap-4">
+            <label className="flex flex-col gap-1">
+              Cantidad de archivos
+              <Select
+                value={String(sourcesMultiple)}
+                onValueChange={(v) => setSourcesMultiple(v === 'true')}
+              >
+                <SelectTrigger className="bg-white">
+                  <SelectValue placeholder="Seleccionar opción..." />
+                </SelectTrigger>
+                <SelectContent align="start" className="w-full">
+                  <SelectGroup>
+                    <SelectLabel>Cantidad de archivos</SelectLabel>
+                    <SelectItem value="false">Un solo archivo adicional</SelectItem>
+                    <SelectItem value="true">Varios archivos adicionales</SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </label>
+
+            <div className="flex flex-col gap-1">
+              <label className="font-medium">Extensiones permitidas</label>
+              <Select
+                value=""
+                onValueChange={(v) => {
+                  const ext = v as ALLOWED_EXTENSIONS_CHOICES;
+                  if (!allowedExtensions.includes(ext)) {
+                    setAllowedExtensions([...allowedExtensions, ext]);
+                  }
+                }}
+              >
+                <SelectTrigger className="bg-white">
+                  <SelectValue placeholder="Agregar extensión..." />
+                </SelectTrigger>
+                <SelectContent align="start" className="w-full">
+                  <SelectGroup>
+                    <SelectLabel>Extensiones</SelectLabel>
+                    {FORMATOS_PERMITIDOS.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {allowedExtensions.map((fmt) => (
+                  <div
+                    key={fmt}
+                    className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-gray-100 px-3 py-1 text-sm shadow-sm"
+                  >
+                    <span className="font-medium uppercase text-slate-700">{fmt}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAllowedExtensions(allowedExtensions.filter((f) => f !== fmt))
+                      }
+                      className="text-gray-400 transition-colors hover:text-red-500"
+                      aria-label={`Quitar ${fmt}`}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
       </fieldset>
 
       <fieldset className="flex flex-col gap-4 rounded-xl border border-gray-300 p-5">
