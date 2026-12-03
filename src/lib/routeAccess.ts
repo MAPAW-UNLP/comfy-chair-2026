@@ -34,8 +34,7 @@ export async function requireRouteAccess(user: User, href: string): Promise<void
   const authorConference = path.match(/^\/articles\/([^/]+)$/);
   const authorArticle = path.match(/^\/article\/(?:edit|history)\/([^/]+)$/);
   const articleDetail = path.match(/^\/article\/detail\/([^/]+)$/);
-  const sessionPage = path.match(/^\/conference\/session\/([^/]+)$/);
-  if (user.role === 'admin' || (!chair && !reviewer && !authorConference && !authorArticle && !articleDetail && !sessionPage)) return;
+  if (user.role === 'admin' || (!chair && !reviewer && !authorConference && !authorArticle && !articleDetail)) return;
 
   const deny = () => { throw redirect({ to: '/dashboard', replace: true }); };
   try {
@@ -47,8 +46,6 @@ export async function requireRouteAccess(user: User, href: string): Promise<void
       if (!access.author_article_ids.includes(Number(authorArticle[1]))) deny();
     } else if (articleDetail) {
       await api.get(`/api/article/${articleDetail[1]}/`);
-    } else if (sessionPage) {
-      if (!access.chair_session_ids.includes(Number(sessionPage[1]))) deny();
     } else if (chair) {
       const conference = path.match(/^\/chairs\/conference\/([^/]+)\/sessions$/);
       const article = path.match(/^\/(?:article\/assign|review\/chair)\/(\d+)$/);
