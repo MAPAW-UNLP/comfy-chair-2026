@@ -43,12 +43,12 @@ function ConferenceBox({ conferencia, esAutor }: ConferenceBoxProps) {
   return (
     <div
       onClick={irUnaConferencia}
-      className="flex w-full min-w-0 flex-col gap-2 rounded-sm border border-gray-400 bg-card p-4 shadow hover:bg-card/60"
+      className="flex w-full min-w-0 flex-col gap-2 rounded-sm border border-gray-400 bg-card p-4 shadow hover:bg-card/60 hover:cursor-pointer"
     >
       <div className="flex justify-between items-start w-full">
         <div className="flex min-w-0 flex-1 flex-col gap-0 pr-2">
-          <b className="truncate text-sm sm:text-base lg:text-lg">
-            {conferencia.title.toUpperCase()}
+          <b className="break-words text-sm leading-snug sm:text-base lg:text-lg" title={conferencia.title}>
+            {conferencia.title}
           </b>
           <span className="text-xs sm:text-sm">
             {formatearFecha(conferencia.start_date)}-

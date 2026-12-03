@@ -23,8 +23,7 @@ import { Progress } from "@/components/ui/progress";
 import { FileSelectButton } from "./FileSelectButton";
 import { validateFileExtension, formatAllowedExtensions, normalizeAllowedExtensions } from "@/lib/fileValidation";
 import { useArticleFiles } from "@/hooks/Grupo1/useArticleFiles";
-import { downloadMainFile, downloadFileByUrl, getArticleById } from "@/services/articleServices";
-import { ApiError, uploadCameraReady, type Article } from "@/services/articleServices";
+import { ApiError, getArticleById, uploadCameraReady, type Article } from "@/services/articleServices";
 
 type CameraReadyFormProps = {
   article: Article;
@@ -48,7 +47,7 @@ export function CameraReadyForm({ article, userId }: CameraReadyFormProps) {
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
 
-  const { mainFileName, cameraReadyName, cameraReadyUrl } = useArticleFiles(currentArticle);
+  const { cameraReadyName } = useArticleFiles(currentArticle);
 
   const esAutor =
     currentArticle.authors?.some((a) => a.id === userId) ||
@@ -130,7 +129,7 @@ export function CameraReadyForm({ article, userId }: CameraReadyFormProps) {
           <p className="font-semibold">No tenés permisos para subir el camera-ready</p>
           <p>Solo los autores del artículo pueden subir el archivo final.</p>
         </div>
-        <CameraReadyFields article={currentArticle} mainFileName={mainFileName} disabled />
+        <CameraReadyFields article={currentArticle} />
         <Button variant="outline" onClick={navigateToDetail} className="w-full bg-slate-900 text-white">
           Volver
         </Button>
@@ -144,19 +143,13 @@ export function CameraReadyForm({ article, userId }: CameraReadyFormProps) {
       <h2 className="text-lg font-bold italic text-slate-500 text-center">Subir camera-ready</h2>
       <hr className="bg-slate-100" />
 
-      <CameraReadyFields article={currentArticle} mainFileName={mainFileName} disabled={uploading} />
+      <CameraReadyFields article={currentArticle} />
 
       {/* Camera-ready actual, si ya había uno, y aviso de reemplazo cuando se elige uno nuevo */}
       {hasCameraReady && (
-        <div className="flex flex-col gap-1">
-          <Label>Camera-ready actual</Label>
-          <Button
-            variant="link"
-            className="p-0 m-0 h-auto w-fit leading-none text-sky-600 hover:underline"
-            onClick={() => cameraReadyUrl && downloadFileByUrl(cameraReadyUrl, cameraReadyName!)}
-          >
-            {cameraReadyName}
-          </Button>
+        <div className="flex flex-col gap-0.5">
+          <span className="text-xs font-medium text-muted-foreground">Camera-ready actual</span>
+          <p className="text-sm text-slate-900 break-words">{cameraReadyName}</p>
           {currentArticle.camera_ready?.uploaded_at && (
             <span className="text-xs text-muted-foreground">Subido el {formatDate(currentArticle.camera_ready.uploaded_at)}</span>
           )}
@@ -194,13 +187,13 @@ export function CameraReadyForm({ article, userId }: CameraReadyFormProps) {
       <hr className="bg-slate-100" />
 
       <div className="flex flex-row gap-2">
-        <Button variant="outline" onClick={navigateToDetail} className="flex-1 bg-zinc-500 text-white" disabled={uploading}>
+        <Button variant="outline" onClick={navigateToDetail} className="flex-1 bg-zinc-500 text-white hover:cursor-pointer" disabled={uploading}>
           Cancelar
         </Button>
         <Button
           variant="outline"
           onClick={handleSubmit}
-          className="flex-1 bg-slate-900 text-white"
+          className="flex-1 bg-slate-900 text-white hover:cursor-pointer"
           disabled={uploading}
         >
           {uploading ? "Subiendo..." : hasCameraReady ? "Reemplazar" : "Subir"}
@@ -210,33 +203,19 @@ export function CameraReadyForm({ article, userId }: CameraReadyFormProps) {
   );
 }
 
-// Campos de solo lectura con contexto del artículo (título, conferencia, archivo inicial)
-function CameraReadyFields({ article, mainFileName, disabled }: { article: Article; mainFileName: string | null; disabled?: boolean }) {
+// Datos de solo lectura con contexto del artículo (título y conferencia). Las descargas
+// (archivo inicial y camera-ready) están en el detalle del artículo, no en esta pantalla.
+function CameraReadyFields({ article }: { article: Article }) {
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <Label>Título del artículo</Label>
-        <div className="rounded-md border bg-slate-50 px-3 py-2 text-sm text-slate-500">{article.title}</div>
+      <div className="flex flex-col gap-0.5">
+        <span className="text-xs font-medium text-muted-foreground">Título del artículo</span>
+        <p className="text-sm font-semibold text-slate-900 break-words">{article.title}</p>
       </div>
-      <div className="flex flex-col gap-1">
-        <Label>Conferencia</Label>
-        <div className="rounded-md border bg-slate-50 px-3 py-2 text-sm text-slate-500">
-          {article.session?.conference?.title ?? ""}
-        </div>
+      <div className="flex flex-col gap-0.5">
+        <span className="text-xs font-medium text-muted-foreground">Conferencia</span>
+        <p className="text-sm text-slate-900 break-words">{article.session?.conference?.title ?? "—"}</p>
       </div>
-      {mainFileName && (
-        <div className="flex flex-col gap-1">
-          <Label>Archivo inicial</Label>
-          <Button
-            variant="link"
-            className="p-0 m-0 h-auto w-fit leading-none text-sky-600 hover:underline"
-            disabled={disabled}
-            onClick={() => downloadMainFile(article.id, mainFileName)}
-          >
-            {mainFileName}
-          </Button>
-        </div>
-      )}
     </div>
   );
 }

@@ -56,7 +56,6 @@ export const getSessionsByConference = async (
   const response = await api.get('/api/session', {
     params: { conference_id: conferenceId },
   });
-    console.log('Sesiones obtenidas:', response.data);
   return response.data;
 };
 

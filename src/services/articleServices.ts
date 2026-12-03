@@ -346,14 +346,18 @@ export async function downloadMainFile(articleId: number, fileName: string) {
 // Descargar un archivo por URL directa (sin pasar por un endpoint de la API).
 // El camera-ready no tiene endpoint de descarga propio: el back expone la URL
 // del archivo (camera_ready.file) en el GET del artículo, igual que main_file.
+// Se baja con axios (blob) y no con un <a href> directo porque el middleware JWT
+// del back también protege /media/: sin el header Authorization responde 401.
 //------------------------------------------------------------
-export function downloadFileByUrl(url: string, fileName: string) {
+export async function downloadFileByUrl(url: string, fileName: string) {
+  const res = await api.get(url, { responseType: "blob" });
+
+  const blobUrl = window.URL.createObjectURL(res.data);
   const link = document.createElement("a");
-  link.href = url;
+  link.href = blobUrl;
   link.download = fileName || "archivo";
-  link.target = "_blank";
-  link.rel = "noopener";
   link.click();
+  window.URL.revokeObjectURL(blobUrl);
 }
 
 //------------------------------------------------------------

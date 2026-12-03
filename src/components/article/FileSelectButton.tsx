@@ -8,6 +8,7 @@
 
 import { useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { AlertCircleIcon, FileCheckIcon, UploadIcon } from "lucide-react";
 
 type FileSelectButtonProps = {
   label: string;
@@ -44,6 +45,9 @@ export function FileSelectButton({
     event.target.value = "";
   };
 
+  // Ícono según el estado: error, archivo elegido o todavía sin elegir
+  const Icon = hasError ? AlertCircleIcon : hasFile ? FileCheckIcon : UploadIcon;
+
   return (
     <div className="flex-1 grid items-start gap-2">
       <input
@@ -60,15 +64,17 @@ export function FileSelectButton({
         onClick={handleClick}
         type="button"
         disabled={disabled}
-        className={`w-full text-white transition-colors truncate ${
+        // hover:text-white: el variant "outline" pone el texto oscuro en hover y no se leía
+        className={`group w-full min-w-0 text-white hover:text-white transition-all duration-200 hover:cursor-pointer hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 active:shadow-sm ${
           hasError
-            ? "bg-red-600 hover:bg-red-700"
+            ? "bg-red-600 hover:bg-red-500 hover:shadow-red-900/20"
             : hasFile
-            ? "bg-lime-900 hover:bg-lime-950"
-            : "bg-slate-900 hover:bg-slate-800"
+            ? "bg-lime-900 hover:bg-lime-800 hover:shadow-lime-900/30"
+            : "bg-slate-900 hover:bg-slate-700 hover:shadow-slate-900/30"
         }`}
       >
-        {displayText}
+        <Icon className="transition-transform duration-200 group-hover:scale-110" />
+        <span className="truncate">{displayText}</span>
       </Button>
     </div>
   );

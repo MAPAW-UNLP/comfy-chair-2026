@@ -115,7 +115,7 @@ function ConferenceApp() {
         </div>
       </div>
 
-      <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+      <div className="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {conferencias.length > 0 ? (
           conferencias.map((c) => {
             return (

@@ -15,6 +15,7 @@ import { toast } from 'sonner';
 import { CameraReadyForm } from '@/components/article/CameraReadyForm';
 import Breadcrumb from '@/components/ui/breadcrumb';
 import { useFetchArticle } from "@/hooks/Grupo1/useFetchArticle";
+import { getCameraReadyInfo } from "@/lib/cameraReady";
 import { createFileRoute, useParams } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/_auth/article/camera-ready/$articleId')({
@@ -35,9 +36,7 @@ function RouteComponent() {
 
   // Solo los artículos accepted llegan a esta pantalla; el resto se redirige al detalle
   const isAccepted = article?.status === 'accepted';
-  const today = new Date().toISOString().slice(0, 10);
-  const deadlineVencido = Boolean(article?.camera_ready_deadline && article.camera_ready_deadline < today);
-  const dentroDelDeadline = Boolean(article?.camera_ready_deadline) && !deadlineVencido;
+  const dentroDelDeadline = article ? getCameraReadyInfo(article).dentroDelPlazo : false;
 
   useEffect(() => {
     if (loading) return;
