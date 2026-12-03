@@ -71,6 +71,7 @@ export function NavConference({
             <Link
               key={link.to}
               to={link.to}
+              search={link.to === '/review/chair/reviewed' ? { conferenceId: String(conferenceId) } : undefined}
               className="px-3 py-1 rounded-md text-slate-300 hover:text-white hover:bg-slate-800 transition-colors [&.active]:bg-slate-800 [&.active]:text-white font-medium"
             >
               {link.label}

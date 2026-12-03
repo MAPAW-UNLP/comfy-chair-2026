@@ -2,34 +2,41 @@
 
 import { Route as ReviewDetailRoute } from "@/routes/_auth/review/chair/$id"
 import { useEffect, useState } from "react"
-import { Link } from "@tanstack/react-router"
+import { Link, useSearch } from "@tanstack/react-router"
 import {
   getReviewedArticles,
   type ReviewedArticle,
 } from "@/services/reviewedArticlesServices"
 
 export const ReviewedArticlesList = () => {
+  const { conferenceId } = useSearch({ from: '/_auth/review/chair/reviewed' })
   const [articles, setArticles] = useState<ReviewedArticle[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(false)
 
   useEffect(() => {
     const load = async () => {
+      setLoading(true)
+      setError(false)
       try {
         const sessionId = localStorage.getItem("selectedSession")
 
-        if (!sessionId) {
+        if (!conferenceId && !sessionId) {
           setArticles([])
           return
         }
 
-        const data = await getReviewedArticles(sessionId)
+        const data = await getReviewedArticles(conferenceId ? undefined : sessionId ?? undefined, conferenceId)
         setArticles(data)
+      } catch {
+        setArticles([])
+        setError(true)
       } finally {
         setLoading(false)
       }
     }
     load()
-  }, [])
+  }, [conferenceId])
 
   if (loading) {
     return (
@@ -46,9 +53,11 @@ export const ReviewedArticlesList = () => {
         <h2 className="text-xl font-semibold">Artículos con revisiones</h2>
       </div>
 
-      {articles.length === 0 ? (
+      {error ? (
+        <p role="alert" className="text-center text-red-600 mt-4">No se pudieron cargar los artículos revisados.</p>
+      ) : articles.length === 0 ? (
         <p className="text-center text-gray-600 mt-4">
-          No hay artículos revisados para esta sesión.
+          No hay artículos revisados para esta {conferenceId ? 'conferencia' : 'sesión'}.
         </p>
       ) : (
         <div className="divide-y divide-gray-300 border border-gray-300 rounded-b-lg">
