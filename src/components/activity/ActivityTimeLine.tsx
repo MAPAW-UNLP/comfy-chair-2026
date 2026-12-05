@@ -802,7 +802,7 @@ export function ActivityTimeline({
               )}
 
               {isUserView && showBack && (
-                <Link to="/users">
+                <Link to="/users" search={userId !== undefined ? { usuario: String(userId) } : {}}>
                   <Button type="button" variant="outline" size="sm">
                     <ArrowLeft className="mr-1.5 size-3.5" aria-hidden="true" />
                     Volver

@@ -388,6 +388,7 @@ function UsersPage() {
   const navigate = useNavigate()
   const { deshabilitar, usuario } = Route.useSearch()
   const handledReturnUserId = useRef<string | null>(null)
+  const handledHighlightUserId = useRef<string | null>(null)
   const [highlightedUserId, setHighlightedUserId] = useState<number | null>(null)
   const [enableTarget, setEnableTarget] = useState<User | null>(null)
   const [reasonTarget, setReasonTarget] = useState<User | null>(null)
@@ -467,10 +468,13 @@ function UsersPage() {
     void checkBeforeDisable(targetUser, true)
   }, [deshabilitar, isLoading, users, navigate])
 
-  // Grupo 3 (2026): ?usuario=<id> abre la lista sin filtros, en la página de ese usuario, y lo resalta
   useEffect(() => {
-    if (!usuario || isLoading) return
-    void navigate({ to: '/users', search: { usuario: undefined }, replace: true })
+    if (!usuario) {
+      handledHighlightUserId.current = null
+      return
+    }
+    if (isLoading || handledHighlightUserId.current === usuario) return
+    handledHighlightUserId.current = usuario
     const index = users.findIndex((candidate) => candidate.id === Number(usuario))
     if (index === -1) {
       toast.error('No se encontró el usuario.')
@@ -480,7 +484,13 @@ function UsersPage() {
     setStatusFilter('all')
     setCurrentPage(Math.floor(index / USERS_PAGE_SIZE) + 1)
     setHighlightedUserId(users[index].id)
-  }, [usuario, isLoading, users, navigate])
+  }, [usuario, isLoading, users])
+
+  const openHistory = async (userId: number) => {
+    handledHighlightUserId.current = String(userId)
+    await navigate({ to: '/users', search: { usuario: String(userId) }, replace: true })
+    await navigate({ to: '/activity/$userId', params: { userId: String(userId) } })
+  }
 
   useEffect(() => {
     if (highlightedUserId === null) return
@@ -844,12 +854,7 @@ function UsersPage() {
                         isHighlighted={highlightedUserId === listedUser.id}
                         onDisable={() => void checkBeforeDisable(listedUser)}
                         onEnable={() => setEnableTarget(listedUser)}
-                        onHistory={() =>
-                          void navigate({
-                            to: '/activity/$userId',
-                            params: { userId: String(listedUser.id) },
-                          })
-                        }
+                        onHistory={() => void openHistory(listedUser.id)}
                         onShowReason={() => setReasonTarget(listedUser)}
                       />
                     ))}
@@ -867,12 +872,7 @@ function UsersPage() {
                     isHighlighted={highlightedUserId === listedUser.id}
                     onDisable={() => void checkBeforeDisable(listedUser)}
                     onEnable={() => setEnableTarget(listedUser)}
-                    onHistory={() =>
-                      void navigate({
-                        to: '/activity/$userId',
-                        params: { userId: String(listedUser.id) },
-                      })
-                    }
+                    onHistory={() => void openHistory(listedUser.id)}
                     onShowReason={() => setReasonTarget(listedUser)}
                   />
                 ))}
