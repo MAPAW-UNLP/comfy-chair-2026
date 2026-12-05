@@ -1099,23 +1099,39 @@ function UsersPage() {
                             </p>
                           </div>
                         </div>
-                        <div className="flex flex-col gap-2 sm:flex-row">
-                          <Select
-                            value={replacementUserId}
-                            onValueChange={setReplacementUserId}
-                            disabled={isSavingReplacement || replacementCandidates.length === 0}
+                        <Select
+                          value={replacementUserId}
+                          onValueChange={setReplacementUserId}
+                          disabled={isSavingReplacement || replacementCandidates.length === 0}
+                        >
+                          <SelectTrigger className="w-full min-w-0 bg-white">
+                            <SelectValue placeholder="Seleccioná un reemplazante" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {replacementCandidates.map((candidate) => (
+                              <SelectItem key={candidate.id} value={String(candidate.id)}>
+                                {candidate.full_name} ({candidate.email})
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {replacementCandidates.length === 0 && (
+                          <p className="mt-2 text-sm text-amber-900">
+                            No hay otros usuarios habilitados disponibles para asignar como chair.
+                          </p>
+                        )}
+                        <div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            disabled={isSavingReplacement}
+                            onClick={() => {
+                              setResolvingConflictKey(null)
+                              setReplacementUserId('')
+                            }}
                           >
-                            <SelectTrigger className="w-full bg-white">
-                              <SelectValue placeholder="Seleccioná un reemplazante" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {replacementCandidates.map((candidate) => (
-                                <SelectItem key={candidate.id} value={String(candidate.id)}>
-                                  {candidate.full_name} ({candidate.email})
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                            Cancelar resolución
+                          </Button>
                           <Button
                             type="button"
                             disabled={isSavingReplacement || !replacementUserId}
@@ -1125,24 +1141,6 @@ function UsersPage() {
                             Asignar y quitar anterior
                           </Button>
                         </div>
-                        {replacementCandidates.length === 0 && (
-                          <p className="mt-2 text-sm text-amber-900">
-                            No hay otros usuarios habilitados disponibles para asignar como chair.
-                          </p>
-                        )}
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={isSavingReplacement}
-                          onClick={() => {
-                            setResolvingConflictKey(null)
-                            setReplacementUserId('')
-                          }}
-                          className="mt-2"
-                        >
-                          Cancelar resolución
-                        </Button>
                       </div>
                     )}
                   </div>
