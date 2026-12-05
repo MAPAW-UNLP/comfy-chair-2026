@@ -1058,15 +1058,25 @@ export function ActivityTimeline({
                                 </span>
                               )}
 
-                              <span className="flex items-start justify-between gap-3">
-                                <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-                                  <span
-                                    className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold ${tone.badge}`}
-                                  >
-                                    <Icon className="size-3" aria-hidden="true" />
-                                    {meta.label}
+                              <span className="flex items-start justify-between gap-2 sm:gap-3">
+                                <span className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2.5 sm:gap-y-1">
+                                  <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                                    <span
+                                      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-2 py-0.5 text-[10px] font-semibold ${tone.badge}`}
+                                    >
+                                      <Icon className="size-3" aria-hidden="true" />
+                                      {meta.label}
+                                    </span>
+                                    {!showPerformer && (
+                                      <time
+                                        dateTime={event.created_at}
+                                        className="text-[11px] text-slate-500 sm:hidden"
+                                      >
+                                        {formatDateTime(event.created_at)}
+                                      </time>
+                                    )}
                                   </span>
-                                  <span className="min-w-0 text-[13px] font-bold leading-snug text-slate-900">
+                                  <span className="min-w-0 break-words text-[13px] font-bold leading-snug text-slate-900">
                                     {eventHeadline(event)}
                                   </span>
                                 </span>
@@ -1075,7 +1085,7 @@ export function ActivityTimeline({
                                   {!showPerformer && (
                                     <time
                                       dateTime={event.created_at}
-                                      className="text-[11px] text-slate-500"
+                                      className="hidden text-[11px] text-slate-500 sm:inline"
                                     >
                                       {formatDateTime(event.created_at)}
                                     </time>
