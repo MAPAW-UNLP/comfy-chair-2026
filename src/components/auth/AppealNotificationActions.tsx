@@ -97,6 +97,11 @@ export function AppealNotificationActions({ appeal }: { appeal: AccountAppeal })
   return (
     <>
       {disabledInfo && <div className="mt-3 ml-6">{disabledInfo}</div>}
+      {appeal.user_is_active && (
+        <p className="mt-3 ml-6 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-900">
+          La cuenta ya está habilitada. Respondele por email para avisarle.
+        </p>
+      )}
       <div className="mt-3 ml-6 flex flex-wrap justify-end gap-2">
         <Button size="sm" variant="outline" asChild>
           <Link to="/users" search={{ usuario: String(appeal.user_id) }}>
