@@ -43,7 +43,7 @@ const EVENT_CONFIG: Partial<
 };
 
 // Formateador de fechas similar al mockup (ej: 20 Ago 2025, 09:30)
-function formatDate(dateString: string): string {
+function formatDate(dateString: string | Date): string {
   if (!dateString) return "";
   const date = new Date(dateString);
   return new Intl.DateTimeFormat("es-ES", {

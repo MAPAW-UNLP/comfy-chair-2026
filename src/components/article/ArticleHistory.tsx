@@ -1,8 +1,6 @@
 import type { ArticleHistoryItem } from '@/services/articleServices';
-
 import { ItemGroup, ItemSeparator } from "@/components/ui/item";
 import { ArticleLog } from "./ArticleLog";
-import { useEffect } from "react";
 
 interface ArticleHistoryProps {
   history: ArticleHistoryItem[];

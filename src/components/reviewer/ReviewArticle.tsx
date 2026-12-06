@@ -265,6 +265,9 @@ export default function ReviewArticle(props?: ReviewArticleProps) {
     retry: (failureCount, err) => getErrorStatus(err) !== 404 && failureCount < 3,
   });
   const reviewPeriod = periods?.review;
+  const reviewNotStarted =
+    !!reviewPeriod?.start &&
+    Date.parse(reviewPeriod.start) > Date.parse(periods!.server_now);
   const sendBlocked = sessionId != null && !reviewPeriod?.is_open;
 
   useEffect(() => {
@@ -548,9 +551,11 @@ export default function ReviewArticle(props?: ReviewArticleProps) {
         <Alert variant="destructive" className="mt-6">
           <CalendarClock className="size-4" />
           <AlertDescription>
-            El período de revisión para esta sesión ha finalizado
-            {reviewPeriod.end && ` el ${formatDeadline(reviewPeriod.end)}`}. No se
-            admiten nuevos envíos.
+            {reviewNotStarted
+              ? `El período de revisión para esta sesión comienza el ${formatDeadline(reviewPeriod.start!)}. Todavía no se admiten envíos.`
+              : `El período de revisión para esta sesión ha finalizado${
+                  reviewPeriod.end ? ` el ${formatDeadline(reviewPeriod.end)}` : ""
+                }. No se admiten nuevos envíos.`}
           </AlertDescription>
         </Alert>
       )}

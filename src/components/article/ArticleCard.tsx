@@ -21,7 +21,6 @@ import { downloadMainFile, downloadSourceFile } from "@/services/articleServices
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { AlertCircleIcon, CircleXIcon, ClockIcon, EyeIcon, FileDownIcon, PencilIcon, SettingsIcon, Trash2Icon } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { useAuth } from '@/contexts/AuthContext';
 
 // Lo que espera recibir el componente
 export interface ArticleCardProps {
