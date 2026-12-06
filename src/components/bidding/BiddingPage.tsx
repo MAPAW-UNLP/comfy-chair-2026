@@ -11,6 +11,7 @@ import {
   saveBid,
   type BiddingPreference,
 } from "@/services/biddingServices";
+import { getSessionPeriods, type Period } from "@/services/reviewerServices";
 import { getSessionsByConference } from "@/services/sessionServices";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,7 +24,6 @@ import {
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useCountdown } from "@/utils/useCountdown";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRole } from "@/contexts/RoleContext";
 import { BackButton } from "@/components/reviewer/BackButton";
@@ -37,20 +37,16 @@ const ESTADO_UI: Record<EstadoGuardado, { texto: string; clase: string }> = {
   error: { texto: "Error al guardar", clase: "font-medium text-red-600" },
 };
 
-// Fechas desde .env
-const BIDDING_START = import.meta.env
-  .VITE_BIDDING_START as string | undefined;
-const BIDDING_END = import.meta.env
-  .VITE_BIDDING_END as string | undefined;
-
-function formatDMY(iso?: string) {
-  if (!iso) return "xx-xx-20xx";
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return "xx-xx-20xx";
-  const dd = String(d.getDate()).padStart(2, "0");
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const yyyy = d.getFullYear();
+function formatDMY(iso: string) {
+  const [yyyy, mm, dd] = iso.slice(0, 10).split("-");
   return `${dd}-${mm}-${yyyy}`;
+}
+
+function periodLabel({ start, end }: Period) {
+  if (start && end) return `${formatDMY(start)} → ${formatDMY(end)}`;
+  if (end) return `hasta el ${formatDMY(end)}`;
+  if (start) return `desde el ${formatDMY(start)}`;
+  return "sin fecha límite";
 }
 
 // Backend -> UI
@@ -122,6 +118,14 @@ export default function BiddingPage() {
     enabled: !!conferenceId,
   });
 
+  const periodSessionId = sessionId ?? sessionsQuery.data?.[0]?.id;
+  const periodsQuery = useQuery({
+    queryKey: ["reviewer", "periods", periodSessionId],
+    queryFn: () => getSessionPeriods(periodSessionId!),
+    enabled: periodSessionId != null,
+    refetchInterval: 30_000,
+  });
+
   const articulos = useMemo(
     () =>
       (articlesQuery.data ?? []).filter(
@@ -138,39 +142,29 @@ export default function BiddingPage() {
   );
   const interesDe = (articleId: number): InteresLocal =>
     seleccion[articleId] ?? mapChoiceToLocal(bidPorArticulo.get(articleId));
-  const isLoadingData = articlesQuery.isLoading || bidsQuery.isLoading;
+  const isLoadingData =
+    articlesQuery.isLoading ||
+    bidsQuery.isLoading ||
+    sessionsQuery.isLoading ||
+    periodsQuery.isLoading;
   const loadError =
-    articlesQuery.error ?? bidsQuery.error ?? sessionsQuery.error;
+    articlesQuery.error ??
+    bidsQuery.error ??
+    sessionsQuery.error ??
+    (periodsQuery.isLoadingError ? periodsQuery.error : null);
   const conferenceName =
     sesiones[0]?.conference?.title ??
     (selectedRole?.conferenceId === conferenceId
       ? selectedRole?.conferenceName
       : undefined);
 
-  // ================== LÓGICA DE FECHAS (.env) ==================
-  const biddingStartDate = BIDDING_START ? new Date(BIDDING_START) : null;
-  const biddingEndDate = BIDDING_END ? new Date(BIDDING_END) : null;
-  const hasBiddingWindow = !!biddingStartDate && !!biddingEndDate;
+  const period = periodsQuery.data?.bidding;
+  const isOpen = period?.is_open ?? false;
+  const isBeforeStart =
+    !!period?.start &&
+    Date.parse(period.start) > Date.parse(periodsQuery.data!.server_now);
 
-  // Cuenta regresiva hacia el fin del bidding
-  const c = useCountdown(BIDDING_END || undefined);
-  const now = new Date();
-
-  const isEndReachedByMinute =
-    c.isOver || (c.days === 0 && c.hours === 0 && c.minutes === 0);
-
-  const isBeforeStart = hasBiddingWindow ? now < biddingStartDate! : false;
-  const isOpen =
-    hasBiddingWindow && !isEndReachedByMinute && now >= biddingStartDate!;
-  const isClosed = hasBiddingWindow
-    ? isEndReachedByMinute || now > biddingEndDate!
-    : true;
-
-  // Solo se puede editar si:
-  //  - el bidding está abierto
-  //  - y hay usuario autenticado
   const isEditable = isOpen && !!reviewerId;
-  // ============================================================
 
   useEffect(() => {
     if (loadError) {
@@ -301,72 +295,6 @@ export default function BiddingPage() {
     );
   }
 
-  // ================== VISTAS SEGÚN FECHAS ==================
-
-  // Caso: fechas mal configuradas
-  if (!hasBiddingWindow) {
-    return (
-      <div className="mx-auto w-full max-w-md px-4 py-20 text-center">
-        <h1 className="mb-4 text-2xl font-semibold text-slate-800">
-          Bidding no disponible
-        </h1>
-        <p className="text-slate-600">
-          El período de bidding no está configurado correctamente.
-        </p>
-        <Button
-          className="mt-8 w-full py-6 text-base"
-          onClick={() => navigate({ to: "/reviewer" })}
-        >
-          Volver al inicio
-        </Button>
-      </div>
-    );
-  }
-
-  // Antes de que arranque el bidding
-  if (!isOpen && isBeforeStart) {
-    return (
-      <div className="mx-auto w-full max-w-md px-4 py-20 text-center">
-        <h1 className="mb-4 text-2xl font-semibold text-slate-800">
-          Bidding aún no comenzó
-        </h1>
-        <p className="text-slate-600">
-          El período de bidding estará disponible desde el{" "}
-          <strong>{formatDMY(BIDDING_START)}</strong> hasta el{" "}
-          <strong>{formatDMY(BIDDING_END)}</strong>.
-        </p>
-        <Button
-          className="mt-8 w-full py-6 text-base"
-          onClick={() => navigate({ to: "/reviewer" })}
-        >
-          Volver al inicio
-        </Button>
-      </div>
-    );
-  }
-
-  // Después de que termine el bidding
-  if (!isOpen && isClosed && !isBeforeStart) {
-    return (
-      <div className="mx-auto w-full max-w-md px-4 py-20 text-center">
-        <h1 className="mb-4 text-2xl font-semibold text-slate-800">
-          Bidding finalizado
-        </h1>
-        <p className="text-slate-600">
-          El período de bidding estuvo disponible hasta el{" "}
-          <strong>{formatDMY(BIDDING_END)}</strong>. No es posible modificar tus
-          preferencias en este momento.
-        </p>
-        <Button
-          className="mt-8 w-full py-6 text-base"
-          onClick={() => navigate({ to: "/reviewer" })}
-        >
-          Volver al inicio
-        </Button>
-      </div>
-    );
-  }
-
   if (!conferenceId) {
     return (
       <div className="mx-auto w-full max-w-md px-4 py-20 text-center">
@@ -399,7 +327,33 @@ export default function BiddingPage() {
     );
   }
 
-  // ================== VISTA NORMAL (BIDDING ABIERTO) ==================
+  if (period && !isOpen) {
+    return (
+      <div className="mx-auto w-full max-w-md px-4 py-20 text-center">
+        <h1 className="mb-4 text-2xl font-semibold text-slate-800">
+          {isBeforeStart ? "Bidding aún no comenzó" : "Bidding finalizado"}
+        </h1>
+        {isBeforeStart ? (
+          <p className="text-slate-600">
+            El período de bidding estará disponible:{" "}
+            <strong>{periodLabel(period)}</strong>.
+          </p>
+        ) : (
+          <p className="text-slate-600">
+            El período de bidding estuvo disponible hasta el{" "}
+            <strong>{period.end && formatDMY(period.end)}</strong>. No es
+            posible modificar tus preferencias en este momento.
+          </p>
+        )}
+        <Button
+          className="mt-8 w-full py-6 text-base"
+          onClick={() => navigate({ to: "/reviewer" })}
+        >
+          Volver al inicio
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto w-full max-w-xl px-4 py-6">
@@ -410,10 +364,11 @@ export default function BiddingPage() {
       {conferenceName && (
         <p className="mt-1 text-base font-medium">{conferenceName}</p>
       )}
-      <p className="mt-1 text-sm text-slate-600">
-        Período: <strong>{formatDMY(BIDDING_START)}</strong> →{" "}
-        <strong>{formatDMY(BIDDING_END)}</strong>
-      </p>
+      {period && (
+        <p className="mt-1 text-sm text-slate-600">
+          Período: <strong>{periodLabel(period)}</strong>
+        </p>
+      )}
 
       <Select
         value={sessionId ? String(sessionId) : "todas"}
