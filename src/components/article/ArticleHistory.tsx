@@ -1,10 +1,9 @@
-import type { ArticleHistory as ArticleHistoryType } from "@/services/articleServices";
+import type { ArticleHistoryItem } from '@/services/articleServices';
 import { ItemGroup, ItemSeparator } from "@/components/ui/item";
 import { ArticleLog } from "./ArticleLog";
-import { useEffect } from "react";
 
 interface ArticleHistoryProps {
-  history: ArticleHistoryType[];
+  history: ArticleHistoryItem[];
   articleTitle?: string;
 }
 
@@ -30,21 +29,10 @@ export function ArticleHistory({ history, articleTitle }: ArticleHistoryProps) {
       {/* Lista de Registros */}
       {history && history.length > 0 ? (
         <ItemGroup className="gap-3.5">
-          <ArticleLog 
-              key={0} 
-              log={{
-                event_type: "draft_created",
-                created_at: history[0].created_at,
-                article: history[0].article,
-                created_by: history[0].created_by,
-                metadata: history[0].metadata,
-                reviewed_by: history[0].reviewed_by,
-              }} 
-            />
           {history.map((logItem, index) => (
-            <ArticleLog 
-              key={logItem.created_at || index + 1} 
-              log={logItem} 
+            <ArticleLog
+              key={`${logItem.created_at}-${index}`}
+              log={logItem}
             />
           ))}
         </ItemGroup>

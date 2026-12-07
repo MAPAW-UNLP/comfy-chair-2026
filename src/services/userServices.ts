@@ -1,4 +1,5 @@
 import { axiosInstance as api } from './api';
+import type { AccountAppeal } from './appealServices';
 
 export interface User {
   id: number;
@@ -8,7 +9,15 @@ export interface User {
   role: string;
   deleted:boolean;
   is_active?: boolean;
+  // Grupo 3 (2026): deshabilitación vigente (null si está activo o no tiene motivo cargado)
+  disabled_reason?: string | null;
+  disabled_at?: string | null;
+  disabled_by?: string | null;
 }
+
+// Grupo 3 (2026): mismos límites que el backend
+export const DISABLE_REASON_MIN_LENGTH = 5;
+export const DISABLE_REASON_MAX_LENGTH = 500;
 
 export type ChairSummary = Pick<User, 'id' | 'full_name' | 'email'>;
 
@@ -103,10 +112,12 @@ export const getUserDisableCheck = async (
 
 export const updateUserStatus = async (
   userId: number,
-  isActive: boolean
+  isActive: boolean,
+  reason?: string
 ): Promise<UserStatusResponse> => {
   const response = await api.patch(`/user/${userId}/status/`, {
     is_active: isActive,
+    ...(isActive ? {} : { reason }),
   });
   return response.data;
 }
@@ -158,6 +169,7 @@ export interface Notification {
   article: number | null; // Article ID (foreign key, can be null)
   session: number | null; // Session ID for actionable session notifications
   related_user: number | null;
+  appeal: AccountAppeal | null; // Grupo 3 (2026): reclamo de cuenta deshabilitada
   title: string; // max 100 characters
   message: string;
   type: NotificationType;
@@ -325,3 +337,96 @@ export const getConferenceUsers = async (
 
   return response.data;
 };
+
+export type ActivityCategory =
+  | 'all'
+  | 'loads'
+  | 'edits'
+  | 'reviews'
+  | 'verdicts'
+
+export interface UserActivityEvent {
+  id: number
+  event_type: string
+  category: string
+  created_at: string
+  metadata: Record<string, unknown>
+  verdict: 'accepted' | 'rejected' | null
+  user: {
+    id: number
+    full_name: string
+    email: string
+  } | null
+  article: {
+    id: number
+    title: string
+  }
+  conference: {
+    id: number
+    title: string
+  } | null
+  session: {
+    id: number
+    title: string
+  } | null
+  reviewed_by: {
+    id: number;
+    full_name: string;
+    email: string;
+  } | null;
+}
+
+/**
+ * Opciones para los selects de conferencia y sesión.
+ * Opcional: si el backend lo envía, se usa en lugar de deducirlas de los eventos.
+ */
+export interface ActivityFilterOptions {
+  conferences: Array<{ id: number; title: string }>
+  sessions: Array<{ id: number; title: string; conference_id: number }>
+}
+
+export interface UserActivityResponse {
+  count: number
+  page: number
+  size: number
+  summary: {
+    total: number
+    loads: number
+    edits: number
+    reviews: number
+    verdicts: number
+  }
+  results: UserActivityEvent[]
+  user?: User & { is_active: boolean }
+  filters?: ActivityFilterOptions
+}
+
+export interface ActivityFilters {
+  search?: string
+  category?: ActivityCategory
+  conference_id?: number
+  session_id?: number
+  days?: number;
+  page?: number
+  size?: number
+}
+
+export async function getGlobalActivity(
+  filters: ActivityFilters = {},
+): Promise<UserActivityResponse> {
+  const { data } = await api.get<UserActivityResponse>('/user/activity/', {
+    params: filters,
+  })
+  return data
+}
+
+export async function getUserActivity(
+  userId: number,
+  filters: ActivityFilters = {},
+): Promise<UserActivityResponse> {
+  const { data } = await api.get<UserActivityResponse>(
+    `/user/${userId}/activity/`,
+    { params: filters },
+  )
+  return data
+}

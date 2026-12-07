@@ -6,8 +6,6 @@
 
 // Importaciones
 import { Button } from "../ui/button";
-import { useEffect, useState } from 'react';
-import ReviewBox from "@/components/reviews/ReviewBox";
 import { useArticleFiles } from "@/hooks/Grupo1/useArticleFiles";
 import { useFetchReviewCounts } from "@/hooks/Grupo1/useFetchReviewCounts";
 import { getReviewsByArticle } from '@/services/reviewerServices';
@@ -49,9 +47,6 @@ const ArticleDetail : React.FC<ArticleDetailProps> = ({ article, currentUserId }
   // Hook custom para el manejo de archivos
   const { mainFileName, sourceFileName, cameraReadyName, cameraReadyUrl } = useArticleFiles(article);
 
-  // Estado y carga de reviews
-  const [reviews, setReviews] = useState<ReviewsByArticleId>();
-  const [loadingReviews, setLoadingReviews] = useState<boolean>(false);
   const navigate = useNavigate();
 
   // Conteo de revisiones: mismo hook que el listado, para que coincida con la card

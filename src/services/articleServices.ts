@@ -1,3 +1,4 @@
+
 // -------------------------------------------------------------------------------------- 
 //
 // Grupo 1 - Servicios relacionados a la app users (alta, baja y modificación).
@@ -14,21 +15,33 @@ export type Type = "regular" | "poster";
 export type Status = "draft" | "reception" | "bidding" | "assignment" | "review" | "selection" | "accepted" | "rejected";
 
 export type EventTypeChoices =
-  | "draft_created"
-  | "submitted"
-  | "reviewer_assigned"
-  | "review_received"
-  | "final_verdict"
+  | 'draft_created'
+  | 'submitted'
+  | 'article_edited'
+  | 'reviewer_assigned'
+  | 'review_draft_saved'
+  | 'review_received'
+  | 'review_updated'
+  | 'final_verdict'
   | "camera_ready_uploaded";
 
-  export type VerdictStatus = "accepted" | "rejected";
-  
+
+export type VerdictStatus = 'accepted' | 'rejected';
+
+export interface ArticleHistoryActor {
+  id: number;
+  full_name: string;
+  email: string;
+}
 
 export interface ArticleHistoryItem {
   event_type: EventTypeChoices;
-  created_at: string; 
-  verdict?: VerdictStatus; // Presente solo si event_type es 'final_verdict'
+  created_at: string;
+  verdict?: VerdictStatus;
+  created_by: ArticleHistoryActor | null;
+  reviewed_by: ArticleHistoryActor | null;
 }
+
 export interface ArticleSource {
   id: number;
   filename: string;
@@ -61,6 +74,12 @@ export interface Article {
   // a session.conference.
   camera_ready?: ArticleCameraReadyFile | null;
   camera_ready_deadline?: string | null;
+
+  // Cantidad de revisores asignados y revisiones completadas
+  assigned_reviewers?: number;
+  completed_reviews?: number;
+  // Promedio de puntuación de las revisiones publicadas
+  average_score?: number | null;
 }
 
 export class ApiError extends Error {
@@ -139,12 +158,12 @@ export interface ArticleUpdate {
 }
 
 export interface ArticleHistory {
-    event_type: EventTypeChoices;
-    metadata: Record<string, unknown>;
-    created_at: Date;
-    article: Article;
-    created_by: User | null;
-    reviewed_by: User | null;
+  event_type: EventTypeChoices;
+  metadata: Record<string, unknown>;
+  created_at: Date;
+  article: Article;
+  created_by: User | null;
+  reviewed_by: User | null;
 }
 
 function normalizeArticleShape(raw: any): Article {
@@ -162,6 +181,10 @@ function normalizeArticleShape(raw: any): Article {
     session: (raw?.session as Session) ?? null,
     camera_ready: (raw?.camera_ready as ArticleCameraReadyFile) ?? null,
     camera_ready_deadline: raw?.camera_ready_deadline ?? null,
+
+    assigned_reviewers: Number(raw?.assigned_reviewers ?? 0),
+    completed_reviews: Number(raw?.completed_reviews ?? 0),
+    average_score: raw?.average_score != null ? Number(raw.average_score) : null,
   };
 }
 
@@ -186,19 +209,14 @@ export const getArticlesByConferenceId = async (conferenceId: number): Promise<A
 //------------------------------------------------------------
 // GRUPO 1 - Alta de Articulos
 //------------------------------------------------------------
-//------------------------------------------------------------
-// GRUPO 1 - Alta de Articulos (Corregido)
-//------------------------------------------------------------
 export async function createArticle(newArticle: ArticleNew) {
-  // 0. VALIDACIÓN DE SEGURIDAD (Esto detecta el error {} antes de enviarlo al backend)
-  if (newArticle.main_file && !(newArticle.main_file instanceof File) && !(newArticle.main_file instanceof Blob)) {
+  if (newArticle.main_file && !(newArticle.main_file instanceof Blob)) {
     console.error("❌ ERROR: El main_file no es un archivo válido:", newArticle.main_file);
     throw new Error("El archivo principal está vacío o mal capturado en el formulario (no es tipo File).");
   }
 
   const formData = new FormData();
 
-  // 1. Datos básicos (Todo debe convertirse a string en FormData)
   formData.append('title', newArticle.title);
   formData.append('type', newArticle.type || "regular");
   formData.append('abstract', newArticle.abstract || "");
@@ -212,22 +230,19 @@ export async function createArticle(newArticle: ArticleNew) {
     formData.append('session_id', String(newArticle.session));
   }
 
-  // 2. Relación ManyToMany (Múltiples autores)
   if (newArticle.authors && newArticle.authors.length > 0) {
     newArticle.authors.forEach(authorId => {
       formData.append('authors_ids', String(authorId));
     });
   }
 
-  // 3. Archivo Principal
   if (newArticle.main_file) {
     formData.append('main_file', newArticle.main_file);
   }
 
-  // 4. Archivos Source (Iteramos y pasamos el File real)
   if (newArticle.source_file && newArticle.source_file.length > 0) {
     newArticle.source_file.forEach(file => {
-      if (file instanceof File || file instanceof Blob) {
+      if (file instanceof Blob) {
         formData.append('sources', file);
       } else {
         console.warn("⚠️ Un archivo source no es válido y no se envió:", file);
@@ -237,13 +252,11 @@ export async function createArticle(newArticle: ArticleNew) {
 
   try {
     console.log("Enviando FormData del artículo...");
-    
-    // DEPÚRACIÓN: Mostrará exactamente qué va dentro del FormData antes de enviarlo
+
     for (const pair of formData.entries()) {
       console.log(`- ${pair[0]}:`, pair[1]);
     }
 
-    // Realizamos la petición forzando el header para romper cualquier interceptor JSON
     const res = await api.post(`/api/article/`, formData, {
       headers: {
         'Content-Type': 'multipart/form-data'
@@ -255,7 +268,7 @@ export async function createArticle(newArticle: ArticleNew) {
     throw toApiError(err);
   }
 }
- 
+
 //------------------------------------------------------------
 // GRUPO 1 - Edición de Articulos
 //------------------------------------------------------------
@@ -264,19 +277,21 @@ export async function updateArticle(id: number, updated: ArticleUpdate) {
 
   if (updated.title !== undefined) formData.append('title', updated.title as string);
   if (updated.main_file !== undefined && updated.main_file !== null) formData.append('main_file', updated.main_file);
+
   if (updated.source_file !== undefined) {
-  if (updated.source_file === null) {
-    formData.append('source_file', '');
+    if (updated.source_file === null) {
+      formData.append('source_file', '');
     } else {
-      // El back agrega como fuentes nuevas los archivos que vengan en "sources"
       updated.source_file.forEach((file) => formData.append('sources', file));
     }
   }
+
   if (updated.status !== undefined) formData.append('status', updated.status ?? '');
   if (updated.type !== undefined) formData.append('type', updated.type ?? '');
   if (updated.abstract !== undefined) formData.append('abstract', updated.abstract ?? '');
   if (updated.corresponding_author !== undefined) formData.append('corresponding_author_id', String(updated.corresponding_author ?? ''));
   if (updated.session !== undefined) formData.append('session_id', String(updated.session ?? ''));
+
   if (updated.authors && Array.isArray(updated.authors)) {
     updated.authors.forEach((a) => formData.append('authors_ids', String(a)));
   }
@@ -294,7 +309,6 @@ export async function updateArticle(id: number, updated: ArticleUpdate) {
 //------------------------------------------------------------
 // GRUPO 2 - Enviar un borrador (draft -> reception)
 //------------------------------------------------------------
-// Valida contra lo que ya está guardado en la base: antes hay que persistir los cambios con updateArticle.
 export async function submitArticle(id: number): Promise<Article> {
   try {
     const res = await api.post(`/api/article/${id}/submit/`);
@@ -386,7 +400,7 @@ export async function downloadSourceFile(articleId: number, fileName: string) {
 export const checkDeletionRequestExists = async (articleId: number): Promise<boolean> => {
   try {
     const res = await api.get(`/api/article-deletion-request/exists/${articleId}`);
-    return res.data.exists; // true o false
+    return res.data.exists;
   } catch (err) {
     console.error("Error al verificar solicitud de baja:", err);
     return false;
@@ -435,7 +449,9 @@ export async function uploadCameraReady(
 }
 
 //Usado por el grupo 4 en el sprint 1. Se utilizar para el historial de los articulos
-export async function getArticleHistory(articleId: number): Promise<ArticleHistoryItem[]> {
+export async function getArticleHistory(
+  articleId: number
+): Promise<ArticleHistoryItem[]> {
   try {
     const res = await api.get<ArticleHistoryItem[]>(`/api/article/${articleId}/history/`);
     if (!res.status || res.status >= 400) {
