@@ -14,19 +14,30 @@ export type Type = "regular" | "poster";
 
 export type Status = "draft" | "reception" | "bidding" | "assignment" | "review" | "selection" | "accepted" | "rejected";
 
-export type EventTypeChoices = 
-  | "draft_created" 
-  | "submitted" 
-  | "reviewer_assigned" 
-  | "review_received" 
-  | "final_verdict";
+export type EventTypeChoices =
+  | 'draft_created'
+  | 'submitted'
+  | 'article_edited'
+  | 'reviewer_assigned'
+  | 'review_draft_saved'
+  | 'review_received'
+  | 'review_updated'
+  | 'final_verdict';
 
-export type VerdictStatus = "accepted" | "rejected";
+export type VerdictStatus = 'accepted' | 'rejected';
+
+export interface ArticleHistoryActor {
+  id: number;
+  full_name: string;
+  email: string;
+}
 
 export interface ArticleHistoryItem {
   event_type: EventTypeChoices;
-  created_at: string; 
+  created_at: string;
   verdict?: VerdictStatus;
+  created_by: ArticleHistoryActor | null;
+  reviewed_by: ArticleHistoryActor | null;
 }
 
 export interface ArticleSource {
@@ -353,7 +364,9 @@ export const getAllArticles = async (): Promise<Article[]> => {
 };
 
 //Usado por el grupo 4 en el sprint 1. Se utilizar para el historial de los articulos
-export async function getArticleHistory(articleId: number): Promise<ArticleHistoryItem[]> {
+export async function getArticleHistory(
+  articleId: number
+): Promise<ArticleHistoryItem[]> {
   try {
     const res = await api.get<ArticleHistoryItem[]>(`/api/article/${articleId}/history/`);
     if (!res.status || res.status >= 400) {

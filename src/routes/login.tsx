@@ -32,6 +32,8 @@ function LoginPage() {
   const [formError, setFormError] = useState<string>('')
   const [accountDisabled, setAccountDisabled] = useState(disabled === 'true')
   const [disabledEmail, setDisabledEmail] = useState<string | null>(null)
+  // Grupo 3 (2026): lo devuelve el login (403) y habilita a enviar la consulta al soporte
+  const [appealToken, setAppealToken] = useState<string | null>(null)
   const [supportOpen, setSupportOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
 
@@ -66,6 +68,7 @@ function LoginPage() {
     setFormError('')
     setAccountDisabled(false)
     setDisabledEmail(null)
+    setAppealToken(null)
     try {
       await login(formData.email, formData.password)
       console.log('Login successful')
@@ -84,6 +87,7 @@ function LoginPage() {
           error.response?.data?.code === 'account_disabled') {
         setAccountDisabled(true)
         setDisabledEmail(formData.email)
+        setAppealToken(error.response.data.appeal_token ?? null)
         return
       }
 
@@ -132,7 +136,7 @@ function LoginPage() {
           {accountDisabled && (
             <div className="mb-4 p-3 text-sm text-destructive bg-destructive/10 border border-destructive rounded-md">
               Su cuenta se encuentra deshabilitada.{' '}
-              {disabledEmail ? (
+              {disabledEmail && appealToken ? (
                 <>
                   Si querés conocer el motivo o pedir que la habiliten,{' '}
                   <button
@@ -197,11 +201,12 @@ function LoginPage() {
           </div>
         </CardContent>
       </Card>
-      {disabledEmail && (
+      {disabledEmail && appealToken && (
         <ContactSupportDialog
           open={supportOpen}
           onOpenChange={setSupportOpen}
           email={disabledEmail}
+          appealToken={appealToken}
         />
       )}
     </div>
