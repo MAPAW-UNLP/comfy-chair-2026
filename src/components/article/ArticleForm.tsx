@@ -34,7 +34,7 @@ import { validateFileExtension, formatAllowedExtensions } from "@/lib/fileValida
 
 // Importaciones de servicios
 import { type User } from "@/services/userServices";
-import { type Conference } from '@/components/conference/ConferenceApp';
+import type { Conference } from '@/components/conference/ConferenceApp';
 import { useConferenceSessions } from '@/hooks/useConferenceSessions';
 import { useSubmissionStatus } from '@/hooks/useSubmissionStatus';
 import { type Article, type ArticleNew, type ArticleUpdate, ApiError, createArticle, isSubmissionPeriodClosed, submitArticle, updateArticle } from "@/services/articleServices";

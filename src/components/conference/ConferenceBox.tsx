@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { Conference } from './ConferenceApp';
 import { useNavigate } from '@tanstack/react-router';
-import { formatearFecha } from './AConference';
+import { formatearFecha } from './formatearFecha';
 import { Edit } from 'lucide-react';
 import { getSessionsByConference } from '@/services/sessionServices';
 

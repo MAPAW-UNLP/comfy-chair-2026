@@ -114,7 +114,7 @@ function RouteComponent() {
           </p>
         </div>
       ) : (
-        <div className="flex flex-wrap items-start w-full gap-4 justify-center">
+        <div className="grid w-full auto-rows-fr grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),28rem))] justify-center gap-4">
           {/* Le envío a cada card el id del articulo y el objeto articulo correspondiente; los borradores usan su propia card */}
           {articles.map((a) => a.status === "draft" ? (
             <ArticleDraftCard key={a.id} article={a} canEdit={periodOpen} />
