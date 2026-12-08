@@ -16,7 +16,6 @@
 //
 // -------------------------------------------------------------------------------------- 
 
-import { useEffect, useState } from 'react';
 import Breadcrumb from '@/components/ui/breadcrumb';
 import { Button } from '@/components/ui/button';
 import { ClipboardPenLineIcon, PlusIcon } from 'lucide-react';

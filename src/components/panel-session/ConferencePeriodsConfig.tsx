@@ -80,6 +80,7 @@ export function ConferencePeriodsConfig() {
   const [biddingEnd, setBiddingEnd] = useState<Date>();
   const [cameraReadyStart, setCameraReadyStart] = useState<Date>();
   const [cameraReadyEnd, setCameraReadyEnd] = useState<Date>();
+  const [cameraReadyPeriodError, setCameraReadyPeriodError] = useState<string | null>(null);
   const [sourcesMultiple, setSourcesMultiple] = useState(false);
   const [allowedExtensions, setAllowedExtensions] = useState<ALLOWED_EXTENSIONS_CHOICES[]>(['pdf']);
   const [loading, setLoading] = useState(true);
@@ -128,7 +129,7 @@ export function ConferencePeriodsConfig() {
       .catch((err) => {
         if (err?.response?.status === 404) {
           toast.error('Conferencia no encontrada.');
-          navigate({ to: '/chairs/select-session' });
+          navigate({ to: '/dashboard' });
         } else {
           toast.error('No se pudo cargar la conferencia.');
         }
@@ -204,9 +205,9 @@ export function ConferencePeriodsConfig() {
       const status = isAxiosError(err) ? err.response?.status : undefined;
       const data = isAxiosError(err) ? err.response?.data : undefined;
       if (status === 400) {
-        const fieldError = data?.camera_ready_end;
+        const fieldError = data?.camera_ready_end || data?.camera_ready_start;
         if (fieldError) {
-          setCameraReadyDeadlineError(Array.isArray(fieldError) ? fieldError[0] : String(fieldError));
+          setCameraReadyPeriodError(Array.isArray(fieldError) ? fieldError[0] : String(fieldError));
         } else {
           toast.error(data?.detail || 'No se pudo guardar la configuración.');
         }
@@ -342,12 +343,27 @@ export function ConferencePeriodsConfig() {
         <legend className="px-1 font-semibold">Ventana de camera-ready</legend>
         <label className="flex flex-col gap-1">
           Inicio
-          <CustomCalendar date={cameraReadyStart} setDate={setCameraReadyStart} />
+          <CustomCalendar
+            date={cameraReadyStart}
+            setDate={(value) => {
+              setCameraReadyPeriodError(null);
+              setCameraReadyStart(value);
+            }}
+          />
         </label>
         <label className="flex flex-col gap-1">
           Cierre
-          <CustomCalendar date={cameraReadyEnd} setDate={setCameraReadyEnd} />
+          <CustomCalendar
+            date={cameraReadyEnd}
+            setDate={(value) => {
+              setCameraReadyPeriodError(null);
+              setCameraReadyEnd(value);
+            }}
+          />
         </label>
+        {cameraReadyPeriodError && (
+          <p className="text-sm text-red-600">{cameraReadyPeriodError}</p>
+        )}
       </fieldset>
 
       <div className="flex justify-end gap-3">

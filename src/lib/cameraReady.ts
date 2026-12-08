@@ -3,10 +3,15 @@
 // Estado del camera-ready de un artículo, compartido entre ArticleCard, ArticleDetail y
 // la ruta de subida, para que todos calculen el deadline y los días restantes igual.
 //
-// El deadline es una fecha sin hora (YYYY-MM-DD) e inclusiva: se puede subir hasta el
-// final de ese día, igual que en el back (date.today() > deadline => inválido). Se compara
-// contra la fecha LOCAL: con toISOString() (UTC) en Argentina el deadline "vencía" a las
-// 21 hs del día anterior.
+// La conferencia ya no tiene un único camera_ready_deadline: ahora tiene un período
+// (camera_ready_start, camera_ready_end). El "deadline" que se muestra sigue siendo
+// el fin del período (camera_ready_end); camera_ready_start solo se usa para decidir
+// si el período ya está configurado.
+//
+// Las fechas son sin hora (YYYY-MM-DD) e inclusivas: se puede subir hasta el final de
+// ese día, igual que en el back (date.today() > camera_ready_end => inválido). Se
+// compara contra la fecha LOCAL: con toISOString() (UTC) en Argentina el deadline
+// "vencía" a las 21 hs del día anterior.
 //
 // --------------------------------------------------------------------------------------
 
@@ -49,14 +54,15 @@ function formatearDeadline(deadline: string): string {
   return `${d}/${m}/${y}`;
 }
 
-export function getCameraReadyInfo(article: Pick<Article, "status" | "camera_ready" | "camera_ready_deadline">): CameraReadyInfo {
-  const deadline = article.camera_ready_deadline?.slice(0, 10) ?? null;
+export function getCameraReadyInfo(article: Pick<Article, "status" | "camera_ready" | "camera_ready_start" | "camera_ready_end">): CameraReadyInfo {
+  const start = article.camera_ready_start?.slice(0, 10) ?? null;
+  const deadline = article.camera_ready_end?.slice(0, 10) ?? null;
   const deadlineTexto = deadline ? formatearDeadline(deadline) : null;
 
   if (article.status !== "accepted") {
     return { estado: "no-aplica", diasRestantes: null, deadlineTexto, dentroDelPlazo: false };
   }
-  if (!deadline) {
+  if (!start || !deadline) {
     return { estado: "sin-deadline", diasRestantes: null, deadlineTexto: null, dentroDelPlazo: false };
   }
 

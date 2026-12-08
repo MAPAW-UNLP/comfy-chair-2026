@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { FileText, Send, UserCheck, MessageSquareText, Gavel, UploadCloud } from "lucide-react";
+import { FileText, Send, UserCheck, MessageSquareText, Gavel, UploadCloud, Pencil, Save, RefreshCw } from "lucide-react";
 import type {
   ArticleHistoryItem,
   EventTypeChoices,
@@ -20,26 +20,38 @@ const EVENT_CONFIG: Partial<
   submitted: {
     title: "Artículo enviado a revisión",
     defaultDescription: "Se envió el artículo a revisión.",
+    icon: Send,
+    color: "text-sky-600",
   },
   article_edited: {
     title: "Artículo editado",
     defaultDescription: "Se actualizaron los datos del artículo.",
+    icon: Pencil,
+    color: "text-indigo-600",
   },
   reviewer_assigned: {
     title: "Revisor asignado",
     defaultDescription: "Se ha asignado un revisor para el artículo.",
+    icon: UserCheck,
+    color: "text-violet-600",
   },
   review_draft_saved: {
     title: "Revisión guardada",
     defaultDescription: "Se guardó un borrador de la revisión del artículo.",
+    icon: Save,
+    color: "text-slate-600",
   },
   review_received: {
     title: "Dictamen recibido",
     defaultDescription: "Se ha recibido un dictamen del artículo.",
+    icon: MessageSquareText,
+    color: "text-amber-600",
   },
   review_updated: {
     title: "Revisión editada",
     defaultDescription: "Se actualizó una revisión del artículo.",
+    icon: RefreshCw,
+    color: "text-amber-700",
   },
   final_verdict: {
     title: "Veredicto final registrado",
@@ -87,6 +99,8 @@ export function ArticleLog({ log }: ArticleLogProps) {
             log.verdict === "accepted"
               ? "La decisión final fue aceptar el artículo."
               : "La decisión final fue rechazar el artículo.",
+          icon: Gavel,
+          color: log.verdict === "accepted" ? "text-emerald-600" : "text-rose-600",
         }
       : null;
   const config = verdictConfig || EVENT_CONFIG[log.event_type] || {

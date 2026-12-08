@@ -52,7 +52,7 @@ function RouteComponent() {
     }
     if (!dentroDelDeadline) {
       toast.error(
-        article.camera_ready_deadline
+        article.camera_ready_start && article.camera_ready_end
           ? "El deadline de camera-ready ya venció."
           : "Todavía no hay un deadline de camera-ready configurado."
       );

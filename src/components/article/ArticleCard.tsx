@@ -194,9 +194,13 @@ const ArticleCard : React.FC<ArticleCardProps> = ({ article, canEdit, reviewCoun
     <div className="w-full max-w-md rounded-2xl shadow-md border p-4 mb-2 bg-white flex flex-col gap-4">
       
       {/* Titulo de la Card (sin flex-1: si no, en una fila de cards de distinta altura
-          el título se estira y queda flotando en un montón de espacio vacío) */}
-      <div className="flex flex-col justify-center items-center"> 
-        
+          el título se estira y queda flotando en un montón de espacio vacío).
+          min-h reserva el alto de 2 líneas de título: así una card con título corto
+          (1 línea) y otra con título largo (2 líneas) arrancan el resto del contenido
+          a la misma altura, sin que quede un hueco desparejo más abajo cuando el grid
+          estira las cards de una misma fila a igual altura. */}
+      <div className="flex min-h-14 flex-col justify-center items-center">
+
         {/* Badge: se muestra solo si el articulo tiene una solicitud de baja*/}
         {!isLoadingDeletionStatus && deletionRequested && (
           <Badge variant="secondary" className="bg-red-900 text-white mb-1">

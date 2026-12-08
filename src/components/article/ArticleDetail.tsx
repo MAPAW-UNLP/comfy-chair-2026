@@ -8,8 +8,6 @@
 import { Button } from "../ui/button";
 import { useArticleFiles } from "@/hooks/Grupo1/useArticleFiles";
 import { useFetchReviewCounts } from "@/hooks/Grupo1/useFetchReviewCounts";
-import { getReviewsByArticle } from '@/services/reviewerServices';
-import type { ReviewsByArticleId } from '@/services/reviewerServices';
 import type { Article, Status, Type } from "@/services/articleServices";
 import { downloadMainFile, downloadSourceFile, downloadFileByUrl } from "@/services/articleServices";
 import { Clock, FileDownIcon, UploadIcon } from "lucide-react";
@@ -53,27 +51,6 @@ const ArticleDetail : React.FC<ArticleDetailProps> = ({ article, currentUserId }
   const conferenceId = article.session?.conference?.id;
   const { getReviewCount } = useFetchReviewCounts(conferenceId ?? 0, conferenceId !== undefined);
   const reviewCount = getReviewCount(article.id);
-
-  useEffect(() => {
-    let mounted = true;
-    const fetchReviews = async () => {
-      setLoadingReviews(true);
-      try {
-        const data = await getReviewsByArticle(article.id);
-        if (mounted) setReviews(data ?? []);
-      } catch (e) {
-        console.error('Error fetching reviews', e);
-      } finally {
-        if (mounted) setLoadingReviews(false);
-      }
-    };
-
-    if (article.status === 'accepted' || article.status === 'rejected') {
-      fetchReviews();
-    }
-
-    return () => { mounted = false };
-  }, [article.id, article.status]);
 
   const irArticleHistoryPage = () => {
     navigate({ to: `/article/history/${article.id}` });
@@ -195,13 +172,6 @@ const ArticleDetail : React.FC<ArticleDetailProps> = ({ article, currentUserId }
           )}
         </DetailCard>
       )}
-
-      {/* Card de Reviews si el artículo está aceptado o rechazado
-      No tiene sentido mostrar esto
-      {(article.status === "accepted" || article.status === "rejected") && !loadingReviews && reviews && (
-        <ReviewBox reviews={reviews} />
-      )}
-        */}
     </div>
   );
 };

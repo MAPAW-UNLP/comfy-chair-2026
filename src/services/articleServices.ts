@@ -69,11 +69,12 @@ export interface Article {
   authors: User[];
   corresponding_author: User | null;
   session: Session | null;
-  // Camera-ready: null si todavía no se subió. camera_ready_deadline sale resuelto
-  // de la conferencia (Conference.camera_ready_deadline), no hay que ir a buscarlo
-  // a session.conference.
+  // Camera-ready: null si todavía no se subió. camera_ready_start/camera_ready_end
+  // salen resueltos de la conferencia (Conference.camera_ready_start/end), no hay
+  // que ir a buscarlos a session.conference.
   camera_ready?: ArticleCameraReadyFile | null;
-  camera_ready_deadline?: string | null;
+  camera_ready_start?: string | null;
+  camera_ready_end?: string | null;
 
   // Cantidad de revisores asignados y revisiones completadas
   assigned_reviewers?: number;
@@ -180,7 +181,8 @@ function normalizeArticleShape(raw: any): Article {
     corresponding_author: (raw?.corresponding_author as User) ?? null,
     session: (raw?.session as Session) ?? null,
     camera_ready: (raw?.camera_ready as ArticleCameraReadyFile) ?? null,
-    camera_ready_deadline: raw?.camera_ready_deadline ?? null,
+    camera_ready_start: raw?.camera_ready_start ?? null,
+    camera_ready_end: raw?.camera_ready_end ?? null,
 
     assigned_reviewers: Number(raw?.assigned_reviewers ?? 0),
     completed_reviews: Number(raw?.completed_reviews ?? 0),
