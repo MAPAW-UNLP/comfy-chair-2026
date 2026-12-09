@@ -1,6 +1,6 @@
 import { type ChairSummary } from './userServices';
 import { axiosInstance as api } from './api';
-import { type Conference } from '@/components/conference/ConferenceApp';
+import type { Conference } from '@/components/conference/ConferenceApp';
 
 export type { Conference };
 

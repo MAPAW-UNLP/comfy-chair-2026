@@ -168,6 +168,11 @@ const eventMeta: Record<string, { label: string; icon: LucideIcon; tone: Tone }>
       tone: 'amber',
     },
     final_verdict: { label: 'Decisión final', icon: Gavel, tone: 'violet' },
+    camera_ready_uploaded: {
+      label: 'Camera-ready subido',
+      icon: Upload,
+      tone: 'green',
+    },
   }
 
 const defaultMeta = {
@@ -255,6 +260,8 @@ function eventHeadline(event: ActivityEvent): string {
         return `Artículo ${title} rechazado.`
       }
       return `Se registró la decisión final de ${title}.`
+    case 'camera_ready_uploaded':
+      return `Subió el camera-ready de ${title}.`
     default:
       return `Actividad registrada en ${title}.`
   }
@@ -283,6 +290,8 @@ function eventDescription(event: ActivityEvent): string {
     case 'review_received':
     case 'review_updated':
       return 'Se registró una actividad relacionada con la revisión.'
+    case 'camera_ready_uploaded':
+      return 'Se subió el archivo final (camera-ready) del artículo.'
     default:
       return 'Se registró una actividad sobre este artículo.'
   }

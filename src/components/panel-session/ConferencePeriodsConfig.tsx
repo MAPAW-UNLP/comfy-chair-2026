@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
+import { isAxiosError } from 'axios';
 import { toast } from 'sonner';
 import { X } from 'lucide-react';
 import { getConferenceById, updateConferencePeriods, type Conference } from '@/services/conferenceServices';
@@ -79,6 +80,7 @@ export function ConferencePeriodsConfig() {
   const [biddingEnd, setBiddingEnd] = useState<Date>();
   const [cameraReadyStart, setCameraReadyStart] = useState<Date>();
   const [cameraReadyEnd, setCameraReadyEnd] = useState<Date>();
+  const [cameraReadyPeriodError, setCameraReadyPeriodError] = useState<string | null>(null);
   const [sourcesMultiple, setSourcesMultiple] = useState(false);
   const [allowedExtensions, setAllowedExtensions] = useState<ALLOWED_EXTENSIONS_CHOICES[]>(['pdf']);
   const [loading, setLoading] = useState(true);
@@ -124,7 +126,14 @@ export function ConferencePeriodsConfig() {
         setSourcesMultiple(Boolean(data.sources_multiple));
         setAllowedExtensions(normalizeExtensions(data.allowed_extensions));
       })
-      .catch(() => toast.error('No se pudo cargar la conferencia.'))
+      .catch((err) => {
+        if (err?.response?.status === 404) {
+          toast.error('Conferencia no encontrada.');
+          navigate({ to: '/dashboard' });
+        } else {
+          toast.error('No se pudo cargar la conferencia.');
+        }
+      })
       .finally(() => setLoading(false));
   }, [conferenceId, navigate, user]);
 
@@ -192,9 +201,23 @@ export function ConferencePeriodsConfig() {
       await updateConferencePeriods(conference.id, periods, String(user.id));
       toast.success('Configuración guardada.');
       goToSessions(String(conference.id));
-    } catch (error) {
-      console.error('Error guardando configuración:', error);
-      toast.error('No se pudo guardar la configuración.');
+    } catch (err: unknown) {
+      const status = isAxiosError(err) ? err.response?.status : undefined;
+      const data = isAxiosError(err) ? err.response?.data : undefined;
+      if (status === 400) {
+        const fieldError = data?.camera_ready_end || data?.camera_ready_start;
+        if (fieldError) {
+          setCameraReadyPeriodError(Array.isArray(fieldError) ? fieldError[0] : String(fieldError));
+        } else {
+          toast.error(data?.detail || 'No se pudo guardar la configuración.');
+        }
+      } else if (status === 403) {
+        toast.error('Solo los chairs pueden configurar las fechas de esta conferencia.');
+      } else if (status === 404) {
+        toast.error('Conferencia no encontrada.');
+      } else {
+        toast.error('No se pudo guardar la configuración.');
+      }
     } finally {
       setSaving(false);
     }
@@ -320,12 +343,27 @@ export function ConferencePeriodsConfig() {
         <legend className="px-1 font-semibold">Ventana de camera-ready</legend>
         <label className="flex flex-col gap-1">
           Inicio
-          <CustomCalendar date={cameraReadyStart} setDate={setCameraReadyStart} />
+          <CustomCalendar
+            date={cameraReadyStart}
+            setDate={(value) => {
+              setCameraReadyPeriodError(null);
+              setCameraReadyStart(value);
+            }}
+          />
         </label>
         <label className="flex flex-col gap-1">
           Cierre
-          <CustomCalendar date={cameraReadyEnd} setDate={setCameraReadyEnd} />
+          <CustomCalendar
+            date={cameraReadyEnd}
+            setDate={(value) => {
+              setCameraReadyPeriodError(null);
+              setCameraReadyEnd(value);
+            }}
+          />
         </label>
+        {cameraReadyPeriodError && (
+          <p className="text-sm text-red-600">{cameraReadyPeriodError}</p>
+        )}
       </fieldset>
 
       <div className="flex justify-end gap-3">

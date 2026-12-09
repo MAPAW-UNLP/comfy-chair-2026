@@ -8,17 +8,18 @@
 // Importaciones
 import { Button } from "@/components/ui/button";
 import { useNavigate } from '@tanstack/react-router';
-import { EyeIcon, FilePenLineIcon } from "lucide-react";
+import { EyeIcon } from "lucide-react";
 import { type Article } from "@/services/articleServices";
-import { DeadlineBanner, DraftStatusBadge } from "./ArticleDraftBadges";
+import { DraftStatusBadge } from "./ArticleDraftBadges";
 
 // Lo que espera recibir el componente
 export interface ArticleDraftCardProps {
   article: Article;
+  canEdit: boolean;
 }
 
 //Cuerpo del Componente
-const ArticleDraftCard : React.FC<ArticleDraftCardProps> = ({ article }) => {
+const ArticleDraftCard : React.FC<ArticleDraftCardProps> = ({ article, canEdit }) => {
 
   // Navegación
   const navigate = useNavigate();
@@ -43,18 +44,19 @@ const ArticleDraftCard : React.FC<ArticleDraftCardProps> = ({ article }) => {
           <p className="text-md text-slate-500"><b>Conferencia:</b> {article.session?.conference?.title}</p>
         </div>
         <div className="basis-1/4 flex justify-center items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={navigateEditArticle} title="Editar borrador" className="cursor-pointer">
-            <FilePenLineIcon />
-          </Button>
           <Button variant="ghost" size="icon" onClick={navigateDetailArticle} title="Ver detalle" className="cursor-pointer">
             <EyeIcon />
           </Button>
         </div>
       </div>
 
-      <Button variant="outline" onClick={navigateEditArticle} className="w-full bg-slate-900 text-white cursor-pointer">
-        Continuar edición
-      </Button>
+      {canEdit ? (
+        <Button variant="outline" onClick={navigateEditArticle} className="w-full bg-slate-900 text-white cursor-pointer">
+          Continuar edición
+        </Button>
+      ) : (
+        <p className="text-xs text-zinc-600">La edición requiere un período de submissions abierto.</p>
+      )}
 
       {/* Estado */}
       <div className="flex flex-col gap-1">
@@ -62,7 +64,6 @@ const ArticleDraftCard : React.FC<ArticleDraftCardProps> = ({ article }) => {
         <DraftStatusBadge />
       </div>
 
-      <DeadlineBanner deadline={article.session?.deadline} />
     </div>
   );
 };

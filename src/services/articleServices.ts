@@ -22,7 +22,9 @@ export type EventTypeChoices =
   | 'review_draft_saved'
   | 'review_received'
   | 'review_updated'
-  | 'final_verdict';
+  | 'final_verdict'
+  | "camera_ready_uploaded";
+
 
 export type VerdictStatus = 'accepted' | 'rejected';
 
@@ -45,6 +47,16 @@ export interface ArticleSource {
   filename: string;
 }
 
+// Registro de la tabla ArticleFile que representa el camera-ready vigente de un
+// artículo, tal como lo expone el GET de /api/article/{id}/ (ya resuelto, con
+// filename y uploaded_at propios: no hay que parsearlos de la URL).
+export interface ArticleCameraReadyFile {
+  id: number;
+  filename: string;
+  file: string; // URL del archivo
+  uploaded_at: string;
+}
+
 export interface Article {
   id: number;
   title: string;
@@ -57,6 +69,12 @@ export interface Article {
   authors: User[];
   corresponding_author: User | null;
   session: Session | null;
+  // Camera-ready: null si todavía no se subió. camera_ready_start/camera_ready_end
+  // salen resueltos de la conferencia (Conference.camera_ready_start/end), no hay
+  // que ir a buscarlos a session.conference.
+  camera_ready?: ArticleCameraReadyFile | null;
+  camera_ready_start?: string | null;
+  camera_ready_end?: string | null;
 
   // Cantidad de revisores asignados y revisiones completadas
   assigned_reviewers?: number;
@@ -68,12 +86,14 @@ export interface Article {
 export class ApiError extends Error {
   status: number;
   errors: Record<string, string[]>;
+  code?: string;
 
-  constructor(message: string, status: number, errors: Record<string, string[]> = {}) {
+  constructor(message: string, status: number, errors: Record<string, string[]> = {}, code?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.errors = errors;
+    this.code = code;
   }
 }
 
@@ -92,7 +112,26 @@ function toApiError(err: any): Error {
   }
 
   const message = typeof data.detail === 'string' ? data.detail : JSON.stringify(data);
-  return new ApiError(message, err.response.status, errors);
+  return new ApiError(message, err.response.status, errors, typeof data.code === 'string' ? data.code : undefined);
+}
+
+export const isSubmissionPeriodClosed = (error: unknown): boolean =>
+  error instanceof ApiError && error.status === 403 && error.code === 'submission_period_closed';
+
+export interface SubmissionStatus {
+  session_id: number;
+  submission_open: boolean;
+  submission_start: string | null;
+  /** Exclusive UTC boundary, sourced from Conference.submission_end. */
+  submission_deadline: string | null;
+}
+
+export async function getSubmissionStatus(sessionId: number, signal?: AbortSignal): Promise<SubmissionStatus> {
+  const response = await api.get<SubmissionStatus>('/api/article/submission-status/', {
+    params: { session_id: sessionId },
+    signal,
+  });
+  return response.data;
 }
 
 export interface ArticleNew {
@@ -141,6 +180,9 @@ function normalizeArticleShape(raw: any): Article {
     authors: (raw?.authors as User[]) ?? [],
     corresponding_author: (raw?.corresponding_author as User) ?? null,
     session: (raw?.session as Session) ?? null,
+    camera_ready: (raw?.camera_ready as ArticleCameraReadyFile) ?? null,
+    camera_ready_start: raw?.camera_ready_start ?? null,
+    camera_ready_end: raw?.camera_ready_end ?? null,
 
     assigned_reviewers: Number(raw?.assigned_reviewers ?? 0),
     completed_reviews: Number(raw?.completed_reviews ?? 0),
@@ -317,6 +359,24 @@ export async function downloadMainFile(articleId: number, fileName: string) {
 }
 
 //------------------------------------------------------------
+// Descargar un archivo por URL directa (sin pasar por un endpoint de la API).
+// El camera-ready no tiene endpoint de descarga propio: el back expone la URL
+// del archivo (camera_ready.file) en el GET del artículo, igual que main_file.
+// Se baja con axios (blob) y no con un <a href> directo porque el middleware JWT
+// del back también protege /media/: sin el header Authorization responde 401.
+//------------------------------------------------------------
+export async function downloadFileByUrl(url: string, fileName: string) {
+  const res = await api.get(url, { responseType: "blob" });
+
+  const blobUrl = window.URL.createObjectURL(res.data);
+  const link = document.createElement("a");
+  link.href = blobUrl;
+  link.download = fileName || "archivo";
+  link.click();
+  window.URL.revokeObjectURL(blobUrl);
+}
+
+//------------------------------------------------------------
 // GRUPO 1 - Descargar archivo de fuentes del artículo
 //------------------------------------------------------------
 export async function downloadSourceFile(articleId: number, fileName: string) {
@@ -362,6 +422,33 @@ export const getAllArticles = async (): Promise<Article[]> => {
   const response = await api.get('/api/article');
   return response.data;
 };
+
+//------------------------------------------------------------
+// Subida del archivo camera-ready (autor, artículo accepted, dentro del deadline).
+// Devuelve el registro ArticleFile recién creado (201), no el Article completo:
+// para reflejar el artículo actualizado hay que volver a pedirlo con getArticleById.
+//------------------------------------------------------------
+export async function uploadCameraReady(
+  articleId: number,
+  file: File,
+  onProgress?: (percent: number) => void
+): Promise<ArticleCameraReadyFile> {
+  const formData = new FormData();
+  formData.append('file', file);
+
+  try {
+    const res = await api.post(`/api/article/${articleId}/camera_ready/`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      onUploadProgress: (event) => {
+        if (!onProgress || !event.total) return;
+        onProgress(Math.round((event.loaded / event.total) * 100));
+      },
+    });
+    return res.data;
+  } catch (err: any) {
+    throw toApiError(err);
+  }
+}
 
 //Usado por el grupo 4 en el sprint 1. Se utilizar para el historial de los articulos
 export async function getArticleHistory(
