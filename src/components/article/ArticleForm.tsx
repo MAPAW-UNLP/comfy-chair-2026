@@ -581,37 +581,6 @@ const ArticleForm : React.FC<ArticleFormProps> = ({ conferences, users, editMode
     }
   }, [editMode, article]);
 
-  //------------------------------------------------------------
-  // Efecto para traer sesiones al cambiar la conferencia
-  //------------------------------------------------------------
-  useEffect(() => {
-    if (selectedConference) {
-      setLoadingSessions(true);
-
-      getSessionsByConferenceGrupo1(Number(selectedConference))
-        .then((data) => {
-          setSessions(data);
-          if (editMode && article?.session && article.session.conference?.id === selectedConference) {
-            setSelectedSession(String(article.session.id));
-          } else if (
-            !editMode &&
-            fixedSessionId &&
-            selectedConference === fixedConferenceId &&
-            data.some((s) => s.id === fixedSessionId)
-          ) {
-            setSelectedSession(String(fixedSessionId));
-          } else {
-            setSelectedSession(null);
-          }
-        })
-        .catch((err) => console.error("Error cargando sesiones:", err))
-        .finally(() => setLoadingSessions(false));
-    } else {
-      setSessions([]);
-      setSelectedSession(null);
-    }
-  }, [selectedConference, editMode, article, fixedConferenceId, fixedSessionId]);
-
   const availableUsers = users.filter(u =>
     !authors.some(a => a.id === u.id)
   );
