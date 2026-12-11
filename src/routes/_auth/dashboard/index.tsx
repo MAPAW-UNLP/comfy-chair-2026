@@ -70,7 +70,7 @@ function DashboardPage() {
     }
 
     if (roleKey === 'chair') {
-      handleConferenceClick(conference.conference_id);
+      handleConferenceClick(conference.conference_id)
       return
     }
 

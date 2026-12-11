@@ -19,12 +19,9 @@ import { getArticlesByConferenceId, type Article } from '@/services/articleServi
 import { useAuth } from '@/contexts/AuthContext';
 import { useRole } from '@/contexts/RoleContext';
 import ConferenceUsers from './ConferenceUsers';
-import { canManageSessions } from './sessionPermissions';
 
-export function formatearFecha(fecha: string): string {
-  const [year, month, day] = fecha.split('-');
-  return `${day}/${month}/${year}`;
-}
+import { formatearFecha } from './formatearFecha';
+export { formatearFecha };
 
 function AConference() {
   const conferencia = Route.useLoaderData();

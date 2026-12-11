@@ -1,6 +1,6 @@
 import { type ChairSummary } from './userServices';
 import { axiosInstance as api } from './api';
-import { type Conference } from '@/components/conference/ConferenceApp';
+import type { Conference } from '@/components/conference/ConferenceApp';
 
 export type { Conference };
 
@@ -104,6 +104,8 @@ export const createConference = async (
       review_end: conferencia.review_end || null,
       bidding_start: conferencia.bidding_start || null,
       bidding_end: conferencia.bidding_end || null,
+      camera_ready_start: conferencia.camera_ready_start || null,
+      camera_ready_end: conferencia.camera_ready_end || null,
       chairs: chairs.map(user => user.id),
       user_id
     });
@@ -130,6 +132,8 @@ export const updateConference = async (
       review_end: conferencia.review_end || null,
       bidding_start: conferencia.bidding_start || null,
       bidding_end: conferencia.bidding_end || null,
+      camera_ready_start: conferencia.camera_ready_start || null,
+      camera_ready_end: conferencia.camera_ready_end || null,
       chairs: chairs.map(user => user.id),
       user_id
     });
@@ -150,6 +154,10 @@ export const updateConferencePeriods = async (
     | 'review_end'
     | 'bidding_start'
     | 'bidding_end'
+    | 'camera_ready_start'
+    | 'camera_ready_end'
+    | 'sources_multiple'
+    | 'allowed_extensions'
   >,
   user_id: string
 ): Promise<Conference> => {

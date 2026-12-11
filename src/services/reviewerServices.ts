@@ -111,8 +111,9 @@ export interface ReviewerAssignment {
   review_id: number | null; // null si todavía no hay review
   review_status: ReviewStatus;
   review_period: Period;
+  is_author: boolean;
 }
- 
+
 export interface SessionProgress {
   session_id: number;
   title: string;
@@ -164,6 +165,35 @@ export interface SessionPeriods {
 
 export async function getSessionPeriods(sessionId: number): Promise<SessionPeriods> {
   const { data } = await api.get<SessionPeriods>(`/api/reviewer/sessions/${sessionId}/periods/`);
+  return data;
+}
+
+export type DemoState = 'upcoming' | 'open' | 'closed';
+
+export interface DemoPeriod {
+  start: string | null;
+  end: string | null;
+  state: DemoState;
+}
+
+export type DemoPeriods = Record<'bidding' | 'review', DemoPeriod>;
+
+export type DemoPeriodsPayload =
+  | { period: keyof DemoPeriods; state: DemoState }
+  | Record<string, string | null>;
+
+export async function getDemoPeriods(): Promise<DemoPeriods> {
+  const { data } = await api.get<DemoPeriods>('/api/reviewer/demo/periods/');
+  return data;
+}
+
+export async function updateDemoPeriods(payload: DemoPeriodsPayload): Promise<DemoPeriods> {
+  const { data } = await api.patch<DemoPeriods>('/api/reviewer/demo/periods/', payload);
+  return data;
+}
+
+export async function resetDemo(): Promise<DemoPeriods> {
+  const { data } = await api.post<DemoPeriods>('/api/reviewer/demo/reset/');
   return data;
 }
 
@@ -444,6 +474,7 @@ export async function getMyInvitationNotifications(): Promise<InvitationNotifica
  *  - 403 → no está asignado; 404 → el artículo no existe (el error se propaga)
  */
 export async function checkReviewAssignment(articleId: number): Promise<{ assigned: boolean }> {
+  // Devuelve el body: React Query no acepta una consulta que resuelve en undefined
   const { data } = await api.get<{ assigned: boolean }>(`/api/reviewer/articles/${articleId}/assignment/`);
   return data;
 }

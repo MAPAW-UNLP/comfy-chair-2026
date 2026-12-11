@@ -4,6 +4,8 @@ import { useEffect, useState, useMemo, useRef } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -13,23 +15,38 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { ChevronLeft, ChevronRight, Search, TriangleAlert } from 'lucide-react'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { ChevronLeft, ChevronRight, Loader2, Search, TriangleAlert, UserRoundCheck, Clock3} from 'lucide-react'
+import {
+  DISABLE_REASON_MAX_LENGTH,
+  DISABLE_REASON_MIN_LENGTH,
   getAllUsers,
   getUserDisableCheck,
   requestChairReplacement,
+  updateConferenceUserRole,
   updateUserStatus,
   type DisableCheckResponse,
   type DisableConflict,
+  type UpdateConferenceUserRolePayload,
   type User,
 } from '@/services/userServices'
 import { useAuth } from '@/contexts/AuthContext'
 import { toast } from 'sonner'
 
 export const Route = createFileRoute('/_auth/users')({
-  validateSearch: (search: Record<string, unknown>) => ({
+  validateSearch: (search: Record<string, unknown>): { deshabilitar?: string; usuario?: string } => ({
     deshabilitar: typeof search.deshabilitar === 'string'
       ? search.deshabilitar
+      : undefined,
+    // Grupo 3 (2026): abrir la lista en la página donde está este usuario (ej. desde un reclamo)
+    usuario: typeof search.usuario === 'string' || typeof search.usuario === 'number'
+      ? String(search.usuario)
       : undefined,
   }),
   beforeLoad: ({ context }) => {
@@ -47,6 +64,8 @@ interface DisableDialogState {
 }
 
 type UserStatusFilter = 'all' | 'active' | 'disabled'
+
+const USERS_PAGE_SIZE = 6
 
 function getRequestErrorMessage(error: unknown, fallback: string): string {
   if (axios.isAxiosError(error)) {
@@ -108,22 +127,68 @@ interface UserRowProps {
   user: User
   isCurrentAdmin: boolean
   isUpdating: boolean
+  isHighlighted?: boolean
   onDisable: () => void
   onEnable: () => void
+  onHistory: () => void
+  onShowReason: () => void
+}
+
+const HIGHLIGHT_CLASS = 'ring-2 ring-inset ring-amber-400 transition-shadow'
+
+// Grupo 3 (2026): motivo de la deshabilitación vigente, para que el admin recuerde por qué
+function getDisableDetail(user: User): string {
+  return [
+    user.disabled_by && `Deshabilitado por ${user.disabled_by}`,
+    user.disabled_at && `el ${new Date(user.disabled_at).toLocaleDateString('es-AR')}`,
+  ].filter(Boolean).join(' ')
+}
+
+function DisableReasonNote({ user, className = '' }: { user: User; className?: string }) {
+  if (user.is_active || !user.disabled_reason) return null
+  const detail = getDisableDetail(user)
+
+  return (
+    <div className={`text-sm ${className}`}>
+      <p className="mb-1 text-xs text-slate-500">Motivo de la deshabilitación</p>
+      <p className="whitespace-pre-wrap break-words text-slate-900">{user.disabled_reason}</p>
+      {detail && <p className="mt-1 text-xs text-slate-500">{detail}</p>}
+    </div>
+  )
+}
+
+// Link chico debajo del estado: abre el motivo sin pasar por "Habilitar"
+function ShowReasonButton({ user, onClick, className = '' }: { user: User; onClick: () => void; className?: string }) {
+  if (user.is_active || !user.disabled_reason) return null
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`block text-xs font-medium text-red-800 underline underline-offset-2 hover:text-red-950 cursor-pointer ${className}`}
+    >
+      Ver motivo
+    </button>
+  )
 }
 
 function UserRow({
   user,
   isCurrentAdmin,
   isUpdating,
+  isHighlighted = false,
   onDisable,
   onEnable,
+  onHistory,
+  onShowReason,
 }: UserRowProps) {
   const [avatarColor] = useState(() => getRandomColor())
   const initials = getInitials(user.full_name)
 
   return (
-    <tr className={`border-t ${user.is_active ? 'bg-white' : 'bg-red-50/40'}`}>
+    <tr
+      data-user-id={user.id}
+      className={`border-t ${user.is_active ? 'bg-white' : 'bg-red-50/40'} ${isHighlighted ? HIGHLIGHT_CLASS : ''}`}
+    >
       <td className="px-4 py-3 sm:px-5">
         <div className="flex min-w-56 items-center gap-3">
           <div
@@ -158,34 +223,47 @@ function UserRow({
           <span className={`size-1.5 rounded-full ${user.is_active ? 'bg-green-600' : 'bg-red-600'}`} />
           {user.is_active ? 'Activo' : 'Deshabilitado'}
         </span>
+        <ShowReasonButton user={user} onClick={onShowReason} className="mt-1" />
       </td>
       <td className="px-4 py-3 text-right sm:px-5">
-        {isCurrentAdmin ? (
+        <div className="flex flex-wrap justify-end gap-2">
           <Button
             type="button"
             variant="outline"
-            disabled
-            className="min-w-28 border-slate-200 bg-slate-50 text-slate-400"
+            onClick={onHistory}
+            className="border-teal-300 text-teal-700"
           >
-            Protegida
+            <Clock3 className="size-4" />
+            Ver actividad
           </Button>
-        ) : (
-          <Button
-            type="button"
-            variant={user.is_active ? 'outline' : 'default'}
-            onClick={user.is_active ? onDisable : onEnable}
-            disabled={isUpdating}
-            className={`min-w-28 ${
-              user.is_active
-                ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100 hover:text-red-800'
-                : 'bg-emerald-600 text-white hover:bg-emerald-700'
-            }`}
-          >
-            {isUpdating
-              ? 'Procesando...'
-              : user.is_active ? 'Deshabilitar' : 'Habilitar'}
-          </Button>
-        )}
+
+          {isCurrentAdmin ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled
+              className="min-w-28 border-slate-200 bg-slate-50 text-slate-400"
+            >
+              Protegida
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant={user.is_active ? 'outline' : 'default'}
+              onClick={user.is_active ? onDisable : onEnable}
+              disabled={isUpdating}
+              className={`min-w-28 ${
+                user.is_active
+                  ? 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100 hover:text-red-800'
+                  : 'bg-emerald-600 text-white hover:bg-emerald-700'
+              }`}
+            >
+              {isUpdating
+                ? 'Procesando...'
+                : user.is_active ? 'Deshabilitar' : 'Habilitar'}
+            </Button>
+          )}
+        </div>
       </td>
     </tr>
   )
@@ -195,14 +273,17 @@ function UserMobileCard({
   user,
   isCurrentAdmin,
   isUpdating,
+  isHighlighted = false,
   onDisable,
   onEnable,
+  onHistory,
+  onShowReason,
 }: UserRowProps) {
   const [avatarColor] = useState(() => getRandomColor())
   const initials = getInitials(user.full_name)
 
   return (
-    <Card className={`rounded-xl p-3.5 shadow-none ${
+    <Card data-user-id={user.id} className={`rounded-xl p-3.5 shadow-none ${isHighlighted ? HIGHLIGHT_CLASS : ''} ${
       isCurrentAdmin
         ? 'border-indigo-200 bg-white'
         : user.is_active
@@ -241,12 +322,22 @@ function UserMobileCard({
           }`} />
           {user.is_active ? 'Activo' : 'Deshabilitado'}
         </span>
+        <ShowReasonButton user={user} onClick={onShowReason} className="text-sm" />
         {isCurrentAdmin && (
           <span className="text-xs font-medium text-indigo-600">
             Cuenta protegida anti-bloqueo
           </span>
         )}
       </div>
+      <Button
+          type="button"
+          variant="outline"
+          onClick={onHistory}
+          className="mt-3 h-12 w-full border-teal-300 text-teal-700"
+        >
+        <Clock3 className="size-4" />
+            Ver actividad
+      </Button>
 
       {isCurrentAdmin ? (
         <Button
@@ -290,10 +381,22 @@ function UsersPage() {
   const [isCheckingDisable, setIsCheckingDisable] = useState(false)
   const [updatingUserId, setUpdatingUserId] = useState<number | null>(null)
   const [requestingSessionId, setRequestingSessionId] = useState<number | null>(null)
+  const [resolvingConflictKey, setResolvingConflictKey] = useState<string | null>(null)
+  const [replacementUserId, setReplacementUserId] = useState('')
+  const [isSavingReplacement, setIsSavingReplacement] = useState(false)
   const { user: currentUser } = useAuth()
   const navigate = useNavigate()
-  const { deshabilitar } = Route.useSearch()
+  const { deshabilitar, usuario } = Route.useSearch()
   const handledReturnUserId = useRef<string | null>(null)
+  const handledHighlightUserId = useRef<string | null>(null)
+  const [highlightedUserId, setHighlightedUserId] = useState<number | null>(null)
+  const [enableTarget, setEnableTarget] = useState<User | null>(null)
+  const [reasonTarget, setReasonTarget] = useState<User | null>(null)
+  const [disableReason, setDisableReason] = useState('')
+  const trimmedDisableReason = disableReason.trim()
+  const isDisableReasonValid =
+    trimmedDisableReason.length >= DISABLE_REASON_MIN_LENGTH &&
+    trimmedDisableReason.length <= DISABLE_REASON_MAX_LENGTH
 
   useEffect(() => {
     const fetchUsers = async () => {
@@ -323,6 +426,9 @@ function UsersPage() {
   ) => {
     setIsCheckingDisable(true)
     setDialogState(null)
+    setDisableReason('')
+    setResolvingConflictKey(null)
+    setReplacementUserId('')
     try {
       const check = await getUserDisableCheck(targetUser.id)
       setDialogState({
@@ -362,11 +468,52 @@ function UsersPage() {
     void checkBeforeDisable(targetUser, true)
   }, [deshabilitar, isLoading, users, navigate])
 
+  useEffect(() => {
+    if (!usuario) {
+      handledHighlightUserId.current = null
+      return
+    }
+    if (isLoading || handledHighlightUserId.current === usuario) return
+    handledHighlightUserId.current = usuario
+    const index = users.findIndex((candidate) => candidate.id === Number(usuario))
+    if (index === -1) {
+      toast.error('No se encontró el usuario.')
+      return
+    }
+    setSearchQuery('')
+    setStatusFilter('all')
+    setCurrentPage(Math.floor(index / USERS_PAGE_SIZE) + 1)
+    setHighlightedUserId(users[index].id)
+  }, [usuario, isLoading, users])
+
+  const openHistory = async (userId: number) => {
+    handledHighlightUserId.current = String(userId)
+    await navigate({ to: '/users', search: { usuario: String(userId) }, replace: true })
+    await navigate({ to: '/activity/$userId', params: { userId: String(userId) } })
+  }
+
+  useEffect(() => {
+    if (highlightedUserId === null) return
+    document
+      .querySelectorAll(`[data-user-id="${highlightedUserId}"]`)
+      .forEach((element) => {
+        if ((element as HTMLElement).offsetParent !== null) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        }
+      })
+    const timeout = window.setTimeout(() => setHighlightedUserId(null), 4000)
+    return () => window.clearTimeout(timeout)
+  }, [highlightedUserId])
+
   const handleDisable = async () => {
     if (!dialogState) return
+    if (!isDisableReasonValid) {
+      toast.error(`Escribí el motivo (entre ${DISABLE_REASON_MIN_LENGTH} y ${DISABLE_REASON_MAX_LENGTH} caracteres).`)
+      return
+    }
     setUpdatingUserId(dialogState.user.id)
     try {
-      const response = await updateUserStatus(dialogState.user.id, false)
+      const response = await updateUserStatus(dialogState.user.id, false, trimmedDisableReason)
       setUsers((current) => current.map((item) =>
         item.id === response.user.id ? response.user : item
       ))
@@ -406,7 +553,7 @@ function UsersPage() {
         item.id === response.user.id ? response.user : item
       ))
       toast.success(response.message || 'Usuario habilitado correctamente.')
-      toast.info('La habilitación no recupera sus roles de chair; volvé a asignarlos si corresponde.')
+      setEnableTarget(null)
     } catch (err) {
       console.error('Error enabling user:', err)
       toast.error(getRequestErrorMessage(err, 'No se pudo habilitar al usuario.'))
@@ -456,13 +603,98 @@ function UsersPage() {
     }
   }
 
-  const resolveConflict = (conflict: DisableConflict) => {
-    if (!dialogState || conflict.type !== 'conference') return
-    const userId = String(dialogState.user.id)
-    void navigate({
-      to: `/conference/edit/${conflict.id}`,
-      search: { deshabilitar: userId },
-    })
+  const getConflictKey = (conflict: DisableConflict) => `${conflict.type}-${conflict.id}`
+
+  const replacementCandidates = useMemo(() => {
+    if (!dialogState) return []
+    return users
+      .filter(
+        (candidate) =>
+          candidate.role === 'user' &&
+          candidate.is_active !== false &&
+          candidate.id !== dialogState.user.id
+      )
+      .sort((a, b) => a.full_name.localeCompare(b.full_name, 'es'))
+  }, [users, dialogState])
+
+  const handleToggleResolveConflict = (conflict: DisableConflict) => {
+    const key = getConflictKey(conflict)
+    if (resolvingConflictKey === key) {
+      setResolvingConflictKey(null)
+      setReplacementUserId('')
+      return
+    }
+    setResolvingConflictKey(key)
+    setReplacementUserId('')
+  }
+
+  const handleReplaceConflictChair = async (conflict: DisableConflict) => {
+    if (!dialogState || !replacementUserId) return
+    const conferenceId =
+      conflict.type === 'conference' ? conflict.id : conflict.conference_id
+
+    if (!conferenceId) {
+      toast.error('No se encontró la conferencia asociada a este conflicto.')
+      return
+    }
+
+    const replacementId = Number(replacementUserId)
+    const addPayload: UpdateConferenceUserRolePayload = {
+      role: conflict.type === 'session' ? 'session_chair' : 'conference_chair',
+      action: 'add',
+      ...(conflict.type === 'session' ? { session_id: conflict.id } : {}),
+    }
+    const removePayload: UpdateConferenceUserRolePayload = {
+      ...addPayload,
+      action: 'remove',
+    }
+
+    setIsSavingReplacement(true)
+    try {
+      await updateConferenceUserRole(conferenceId, replacementId, addPayload)
+      try {
+        await updateConferenceUserRole(conferenceId, dialogState.user.id, removePayload)
+        toast.success('Se asignó el chair reemplazante y se quitó el anterior.')
+      } catch (removeErr) {
+        console.error('Replacement assigned, but removing previous chair failed:', removeErr)
+        toast.error(
+          `El nuevo chair quedó asignado, pero no se pudo quitar el anterior: ${getRequestErrorMessage(
+            removeErr,
+            'Ocurrió un error al quitar el rol anterior.'
+          )}`
+        )
+      }
+
+      setResolvingConflictKey(null)
+      setReplacementUserId('')
+
+      try {
+        const refreshedCheck = await getUserDisableCheck(dialogState.user.id)
+        setDialogState({
+          user: dialogState.user,
+          check: refreshedCheck,
+          view: refreshedCheck.can_disable ? 'confirm' : 'conflicts',
+        })
+        if (refreshedCheck.can_disable) {
+          toast.success('Conflicto resuelto. Ya podés deshabilitar a este usuario.')
+        }
+      } catch (refreshError) {
+        console.error('Error refreshing disable conflicts after replacement:', refreshError)
+        toast.error(
+          getRequestErrorMessage(
+            refreshError,
+            'Se asignó el nuevo chair, pero no se pudo actualizar el estado de los conflictos.'
+          )
+        )
+      }
+    } catch (err) {
+      console.error('Error assigning replacement chair:', err)
+      toast.error(
+        getRequestErrorMessage(err, 'No se pudo asignar el chair reemplazante.')
+      )
+    } finally {
+      setIsSavingReplacement(false)
+    }
   }
 
   // Apply search and status filters to the loaded admin user list.
@@ -486,7 +718,7 @@ function UsersPage() {
 
   const activeUsersCount = users.filter((user) => user.is_active).length
   const disabledUsersCount = users.length - activeUsersCount
-  const pageSize = 6
+  const pageSize = USERS_PAGE_SIZE
   const pageCount = Math.max(1, Math.ceil(filteredUsers.length / pageSize))
   const visiblePage = Math.min(currentPage, pageCount)
   const paginatedUsers = filteredUsers.slice(
@@ -523,13 +755,15 @@ function UsersPage() {
     <div className="min-h-screen bg-slate-100 px-4 py-6 sm:px-6">
       <div className="mx-auto max-w-7xl space-y-3">
         <Card className="rounded-xl border-slate-200 shadow-none">
-          <CardHeader className="px-5 py-4 sm:px-6">
-            <CardTitle className="text-xl font-bold text-slate-900">
-              Administracion y Control de Usuarios
-            </CardTitle>
-            <p className="-mt-2 text-xs text-slate-500">
-              Gestiona el estado de las cuentas. Habilitar o deshabilitar cuentas de usuario bloqueando su inicio de sesión sin eliminar sus articulos, reviciones ni datos históricos.
-            </p>
+          <CardHeader className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <div className="space-y-1.5">
+                <CardTitle className="text-xl font-bold leading-tight text-slate-900">
+                Administración y Control de Usuarios
+                </CardTitle>
+              <p className="text-xs leading-relaxed text-slate-500">
+                Gestioná el estado de las cuentas sin eliminar sus artículos, revisiones ni datos históricos.
+              </p>
+            </div>
           </CardHeader>
         </Card>
 
@@ -617,8 +851,11 @@ function UsersPage() {
                         user={listedUser}
                         isCurrentAdmin={String(listedUser.id) === String(currentUser?.id)}
                         isUpdating={updatingUserId === listedUser.id}
+                        isHighlighted={highlightedUserId === listedUser.id}
                         onDisable={() => void checkBeforeDisable(listedUser)}
-                        onEnable={() => void handleEnable(listedUser)}
+                        onEnable={() => setEnableTarget(listedUser)}
+                        onHistory={() => void openHistory(listedUser.id)}
+                        onShowReason={() => setReasonTarget(listedUser)}
                       />
                     ))}
                   </tbody>
@@ -632,8 +869,11 @@ function UsersPage() {
                     user={listedUser}
                     isCurrentAdmin={String(listedUser.id) === String(currentUser?.id)}
                     isUpdating={updatingUserId === listedUser.id}
+                    isHighlighted={highlightedUserId === listedUser.id}
                     onDisable={() => void checkBeforeDisable(listedUser)}
-                    onEnable={() => void handleEnable(listedUser)}
+                    onEnable={() => setEnableTarget(listedUser)}
+                    onHistory={() => void openHistory(listedUser.id)}
+                    onShowReason={() => setReasonTarget(listedUser)}
                   />
                 ))}
               </div>
@@ -691,10 +931,14 @@ function UsersPage() {
       <Dialog
         open={dialogState !== null || isCheckingDisable}
         onOpenChange={(open) => {
-          if (!open && updatingUserId === null) setDialogState(null)
+          if (!open && updatingUserId === null && !isSavingReplacement) {
+            setDialogState(null)
+            setResolvingConflictKey(null)
+            setReplacementUserId('')
+          }
         }}
       >
-        <DialogContent className="w-[calc(100vw-1.5rem)] max-h-[90dvh] overflow-y-auto p-4 sm:max-w-lg sm:p-6">
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-h-[90dvh] overflow-y-auto p-4 sm:max-w-xl sm:p-6">
           <DialogHeader className="text-left">
             <DialogTitle className="flex items-start gap-2 text-base leading-snug sm:text-lg">
               {dialogState?.view === 'conflicts'
@@ -737,6 +981,22 @@ function UsersPage() {
                   <li>Puedes revertir esta acción y rehabilitar la cuenta en cualquier momento.</li>
                 </ul>
               </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="disable-reason">Motivo de la deshabilitación</Label>
+                <Textarea
+                  id="disable-reason"
+                  rows={3}
+                  maxLength={DISABLE_REASON_MAX_LENGTH}
+                  placeholder="Ej: cuenta duplicada, uso indebido de la plataforma..."
+                  className="border-gray-400"
+                  value={disableReason}
+                  onChange={(event) => setDisableReason(event.target.value)}
+                  disabled={updatingUserId !== null}
+                />
+                <p className="text-right text-xs text-slate-500">
+                  {disableReason.length}/{DISABLE_REASON_MAX_LENGTH}
+                </p>
+              </div>
               {dialogState.check.chair_removals.length > 0 && (
                 <section>
                   <p className="font-semibold">También se lo quitará como chair de:</p>
@@ -768,53 +1028,124 @@ function UsersPage() {
           )}
 
           {dialogState?.view === 'conflicts' && (
-            <div className="max-h-[55dvh] space-y-3 overflow-y-auto overscroll-contain pr-1">
-              {dialogState.check.conflicts.map((conflict) => (
-                <div
-                  key={`${conflict.type}-${conflict.id}`}
-                  className="flex min-w-0 flex-col gap-3 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <p className="break-words text-sm leading-relaxed">{getConflictDescription(conflict)}</p>
-                  <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto">
-                    {conflict.type === 'session' ? (
-                      <>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => void handleRequestChairReplacement(conflict)}
-                          disabled={
-                            requestingSessionId !== null ||
-                            !conflict.can_request_conference_chair ||
-                            Boolean(conflict.pending_request)
-                          }
-                          className="w-full"
+            <div className="max-h-[60dvh] space-y-3 overflow-y-auto overscroll-contain pr-1">
+              {dialogState.check.conflicts.map((conflict) => {
+                const conflictKey = getConflictKey(conflict)
+                const isResolvingThis =
+                  conflict.type === 'conference' && resolvingConflictKey === conflictKey
+                return (
+                  <div
+                    key={conflictKey}
+                    className="rounded-lg border p-3.5"
+                  >
+                    <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <p className="break-words text-sm leading-relaxed">
+                        {getConflictDescription(conflict)}
+                      </p>
+                      <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto">
+                        {conflict.type === 'session' ? (
+                          <>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => void handleRequestChairReplacement(conflict)}
+                              disabled={
+                                requestingSessionId !== null ||
+                                isSavingReplacement ||
+                                !conflict.can_request_conference_chair ||
+                                Boolean(conflict.pending_request)
+                              }
+                              className="w-full"
+                            >
+                              {requestingSessionId === conflict.id
+                                ? 'Enviando solicitud...'
+                                : conflict.pending_request
+                                  ? 'Solicitud pendiente'
+                                  : 'Solicitar reemplazo'}
+                            </Button>
+                            {!conflict.can_request_conference_chair && !conflict.pending_request && (
+                              <p className="text-xs text-muted-foreground">
+                                No hay chairs activos de la conferencia para recibir la solicitud.
+                              </p>
+                            )}
+                          </>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant={isResolvingThis ? 'secondary' : 'outline'}
+                            onClick={() => handleToggleResolveConflict(conflict)}
+                            disabled={requestingSessionId !== null || isSavingReplacement}
+                            className="w-full shrink-0 sm:w-auto"
+                          >
+                            Resolver
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+
+                    {isResolvingThis && (
+                      <div
+                        role="alert"
+                        className="mt-3 rounded-lg border-2 border-amber-400 bg-amber-50 p-4 animate-in fade-in-0 slide-in-from-top-1 duration-200"
+                      >
+                        <div className="mb-3 flex items-start gap-2">
+                          <UserRoundCheck className="mt-0.5 size-5 shrink-0 text-amber-800" />
+                          <div>
+                            <h4 className="font-semibold text-amber-950">
+                              Asigná un chair reemplazante
+                            </h4>
+                            <p className="text-sm text-amber-900">
+                              No se puede deshabilitar a {dialogState.user.full_name} porque es el único chair activo de la conferencia “{conflict.title}”. Elegí primero a quién asignar como chair.
+                            </p>
+                          </div>
+                        </div>
+                        <Select
+                          value={replacementUserId}
+                          onValueChange={setReplacementUserId}
+                          disabled={isSavingReplacement || replacementCandidates.length === 0}
                         >
-                          {requestingSessionId === conflict.id
-                            ? 'Enviando solicitud...'
-                            : conflict.pending_request
-                              ? 'Solicitud pendiente'
-                              : 'Solicitar reemplazo'}
-                        </Button>
-                        {!conflict.can_request_conference_chair && !conflict.pending_request && (
-                          <p className="text-xs text-muted-foreground">
-                            No hay chairs activos de la conferencia para recibir la solicitud.
+                          <SelectTrigger className="w-full min-w-0 bg-white">
+                            <SelectValue placeholder="Seleccioná un reemplazante" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {replacementCandidates.map((candidate) => (
+                              <SelectItem key={candidate.id} value={String(candidate.id)}>
+                                {candidate.full_name} ({candidate.email})
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {replacementCandidates.length === 0 && (
+                          <p className="mt-2 text-sm text-amber-900">
+                            No hay otros usuarios habilitados disponibles para asignar como chair.
                           </p>
                         )}
-                      </>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => resolveConflict(conflict)}
-                        disabled={requestingSessionId !== null}
-                        className="w-full"
-                      >
-                        Resolver
-                      </Button>
+                        <div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            disabled={isSavingReplacement}
+                            onClick={() => {
+                              setResolvingConflictKey(null)
+                              setReplacementUserId('')
+                            }}
+                          >
+                            Cancelar resolución
+                          </Button>
+                          <Button
+                            type="button"
+                            disabled={isSavingReplacement || !replacementUserId}
+                            onClick={() => void handleReplaceConflictChair(conflict)}
+                          >
+                            {isSavingReplacement && <Loader2 className="size-4 animate-spin" />}
+                            Asignar y quitar anterior
+                          </Button>
+                        </div>
+                      </div>
                     )}
                   </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
 
@@ -833,7 +1164,7 @@ function UsersPage() {
                   type="button"
                   variant="destructive"
                   onClick={() => void handleDisable()}
-                  disabled={updatingUserId !== null}
+                  disabled={updatingUserId !== null || !isDisableReasonValid}
                 >
                   {updatingUserId === dialogState.user.id
                     ? 'Deshabilitando...'
@@ -848,6 +1179,71 @@ function UsersPage() {
                 Cerrar
               </Button>
             ) : null}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Grupo 3 (2026): ver el motivo de la deshabilitación sin pasar por "Habilitar" */}
+      <Dialog open={reasonTarget !== null} onOpenChange={(open) => !open && setReasonTarget(null)}>
+        <DialogContent className="w-[calc(100vw-1.5rem)] p-4 sm:max-w-sm sm:p-6">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-base leading-snug">
+              {reasonTarget?.full_name}
+            </DialogTitle>
+            <DialogDescription>{reasonTarget?.email}</DialogDescription>
+          </DialogHeader>
+          {reasonTarget && (
+            <DisableReasonNote user={reasonTarget} className="rounded-md border border-slate-200 bg-slate-50 p-3" />
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setReasonTarget(null)}>
+              Cerrar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Grupo 3 (2026): confirmación para habilitar (incluye el aviso de que no recupera sus roles) */}
+      <Dialog
+        open={enableTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && updatingUserId === null) setEnableTarget(null)
+        }}
+      >
+        <DialogContent className="w-[calc(100vw-1.5rem)] p-4 sm:max-w-md sm:p-6">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-base leading-snug sm:text-lg">
+              ¿Habilitar la cuenta de {enableTarget?.full_name}? ({enableTarget?.email})
+            </DialogTitle>
+            <DialogDescription>
+              Va a poder volver a iniciar sesión.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-700" />
+            <p>
+              La habilitación no recupera sus roles de chair; volvé a asignarlos si corresponde.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setEnableTarget(null)}
+              disabled={updatingUserId !== null}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              onClick={() => enableTarget && void handleEnable(enableTarget)}
+              disabled={updatingUserId !== null}
+              className="bg-emerald-600 text-white hover:bg-emerald-700"
+            >
+              {enableTarget && updatingUserId === enableTarget.id
+                ? 'Habilitando...'
+                : 'Habilitar'}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
