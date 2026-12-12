@@ -19,7 +19,6 @@ import { getArticlesByConferenceId, type Article } from '@/services/articleServi
 import { useAuth } from '@/contexts/AuthContext';
 import { useRole } from '@/contexts/RoleContext';
 import ConferenceUsers from './ConferenceUsers';
-import { canManageSessions } from './sessionPermissions';
 
 import { formatearFecha } from './formatearFecha';
 export { formatearFecha };
@@ -202,7 +201,7 @@ function AConference() {
                 <h2 className="text-1xl font-bold">Sesiones disponibles</h2>
                 <div className="flex flex-col items-end gap-1">
                   <div className="flex gap-2">
-                    {canManageSessions(user, conferencia) && (
+                    {esAdmin && (
                       <AltaSession
                         conference={conferencia}
                         onSessionCreated={fetchSessions}

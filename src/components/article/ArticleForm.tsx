@@ -53,6 +53,7 @@ type ArticleFormProps = {
   fixedConferenceId? : number;
   initialConferenceId?: number;
   initialSessionId?: number;
+  fixedSessionId? : number;
 };
 
 // Campos que el backend devuelve en los errores 400 y su equivalente en el form
@@ -67,7 +68,7 @@ const backendFieldMap: Partial<Record<string, keyof ArticleFormData>> = {
 };
 
 //Cuerpo del Componente
-const ArticleForm : React.FC<ArticleFormProps> = ({ conferences, users, editMode, article, userId, fixedConferenceId, initialConferenceId, initialSessionId }) => {
+const ArticleForm : React.FC<ArticleFormProps> = ({ conferences, users, editMode, article, userId, fixedConferenceId, initialConferenceId, initialSessionId, fixedSessionId }) => {
 
   // Navegacion
   const navigate = useNavigate();
@@ -106,7 +107,7 @@ const ArticleForm : React.FC<ArticleFormProps> = ({ conferences, users, editMode
   const [abstract, setAbstract] = useState<string>("");
   const [articleType, setArticleType] = useState<string>("regular");
   const [selectedConference, setSelectedConference] = useState< number | null>(fixedConferenceId ?? initialConferenceId ?? null);
-  const [selectedSession, setSelectedSession] = useState<string | null>(initialSessionId ? String(initialSessionId) : null);
+  const [selectedSession, setSelectedSession] = useState<string | null>(initialSessionId ? String(initialSessionId) : fixedSessionId ? String(fixedSessionId) : null);
   const [authors, setAuthors] = useState<User[]>([]);
   const [correspondingAuthor, setCorrespondingAuthor] = useState<string>("");
 
@@ -580,7 +581,6 @@ const ArticleForm : React.FC<ArticleFormProps> = ({ conferences, users, editMode
     }
   }, [editMode, article]);
 
-  //------------------------------------------------------------
   const availableUsers = users.filter(u =>
     !authors.some(a => a.id === u.id)
   );

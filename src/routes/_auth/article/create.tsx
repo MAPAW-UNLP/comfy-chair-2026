@@ -30,12 +30,14 @@ import { getAllConferences } from '@/services/conferenceServices';
 
 type SearchParams = {
   conferenceId?: number;
+  sessionId?: number;
 };
 
 export const Route = createFileRoute('/_auth/article/create')({
   component: RouteComponent,
   validateSearch: (search: Record<string, unknown>): SearchParams => ({
     conferenceId: search.conferenceId && Number.isSafeInteger(Number(search.conferenceId)) && Number(search.conferenceId) > 0 ? Number(search.conferenceId) : undefined,
+    sessionId: search.sessionId ? Number(search.sessionId) : undefined,
   }),
 })
 
@@ -49,6 +51,7 @@ function RouteComponent() {
   const [chosenSessionId, setChosenSessionId] = useState<number | null>(null);
   const [enteredSessionId, setEnteredSessionId] = useState<number | null>(null);
   const activeConferenceId = conferenceId ?? chosenConferenceId;
+  
 
   const { userList, loadingUsers } = useFetchUsers();
   const conferencesQuery = useQuery({ queryKey: ['conferences', 'article-create'], queryFn: getAllConferences, staleTime: 30_000, retry: false });
@@ -120,7 +123,7 @@ function RouteComponent() {
       {sessionId && periodQuery.isError && <div role="alert">No se pudo consultar el período de submissions. <Button onClick={() => void periodQuery.refetch()}>Reintentar</Button></div>}
       {showForm && activeConferenceId && sessionId && (
         <div className="flex flex-wrap gap-4 justify-center w-full">
-          <ArticleForm key={`${activeConferenceId}-${sessionId}`} conferences={conferenceList} users={userList} userId={Number(user.id)} fixedConferenceId={conferenceId} initialConferenceId={activeConferenceId} initialSessionId={sessionId} />
+          <ArticleForm key={`${activeConferenceId}-${sessionId}`} conferences={conferenceList} users={userList} userId={Number(user.id)} fixedConferenceId={conferenceId} initialConferenceId={activeConferenceId} initialSessionId={sessionId} fixedSessionId={sessionId} />
         </div>
       )}
     </div>
