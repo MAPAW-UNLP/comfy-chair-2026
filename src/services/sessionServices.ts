@@ -59,6 +59,18 @@ export const getSessionsByConference = async (
   return response.data;
 };
 
+// Trae sesiones filtradas por conference_id y que sean accesibles para el usuario actual
+export async function getAccessibleSessionsByConference(
+  conferenceId: number
+): Promise<Session[]> {
+  // Ajustá la URL base / cliente HTTP según cómo esté armado tu sessionServices.ts
+  // Ejemplo con fetch o axios/api:
+  const response = await api.get<Session[]>('/api/session/accessible/', {
+    params: { conference_id: conferenceId },
+  });
+  return response.data;
+}
+
 //Trae una sesion por su ID
 export const getSession = async (sessionId: string): Promise<Session> => {
   const response = await api.get(`/api/session/${sessionId}/`);

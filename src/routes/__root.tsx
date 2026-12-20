@@ -19,6 +19,8 @@ const activityHistoryLabel = (
     Historial de actividad
   </span>
 )
+import NotFoundPage from '@/components/error/NotFoundPage';
+import { Badge } from '@/components/ui/badge';
 
 const RootLayoutContent = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -26,6 +28,7 @@ const RootLayoutContent = () => {
   const { selectedRole, setSelectedRole, clearSelectedRole } = useRole();
   const navigate = useNavigate();
 
+  const isAdmin = user?.role === 'admin';
   const { data: conferences } = useQuery({
     queryKey: ['user-full-data'],
     queryFn: getUserFullData,
@@ -65,6 +68,7 @@ const RootLayoutContent = () => {
     } else if (normalizedRole === 'revisor') {
       navigate({ to: '/reviewer' });
     }else if (normalizedRole === 'chair') {
+      navigate({ to: `/chairs/conference/${selectedRole.conferenceId}/sessions` });
       navigate({
         to: '/chairs/conference/$conferenceId/sessions',
         params: { conferenceId: String(selectedRole.conferenceId) },
@@ -128,7 +132,7 @@ const RootLayoutContent = () => {
   }, [user, conferences])
   
   // Color de fondo del header y del menú lateral basado en el rol de admin
-  const headerBgClass = user?.role === 'admin' ? 'bg-teal-900' : 'bg-slate-900';
+  const headerBgClass = isAdmin ? 'bg-teal-900' : 'bg-slate-900';
 
   return (
     <div className="flex flex-col h-screen">
@@ -144,6 +148,7 @@ const RootLayoutContent = () => {
             <Link
               to={user ? "/dashboard" : "/"}
               className="hidden font-bold text-lg xl:flex items-center gap-2 hover:underline focus:outline-none focus:ring-2 focus:ring-slate-400 mr-2"
+              onClick={clearSelectedRole}
             >
               ComfyChair
               <Armchair />
@@ -154,6 +159,7 @@ const RootLayoutContent = () => {
                 <Link
                   key={link.to}
                   to={link.to}
+                  onClick={clearSelectedRole}
                   className="inline-flex items-center justify-center px-3 py-1 rounded-md hover:bg-black/20 [&.active]:bg-black/40 [&.active]:text-white text-sm"
                 >
                   {link.label}
@@ -166,6 +172,7 @@ const RootLayoutContent = () => {
           <Link
             to={user ? "/dashboard" : "/"}
             className="absolute left-1/2 -translate-x-1/2 font-bold text-lg flex xl:hidden items-center gap-2 hover:underline focus:outline-none focus:ring-2 focus:ring-slate-400"
+            onClick={clearSelectedRole}
           >
             ComfyChair
             <Armchair />
@@ -175,7 +182,10 @@ const RootLayoutContent = () => {
           <div className="hidden xl:flex items-center gap-4 z-10">
             {user ? (
               <>
-                <Link to="/notifications" className="p-1.5 hover:bg-black/20 rounded-full relative transition-colors">
+                {isAdmin && (
+                  <Badge className="bg-yellow-500 text-yellow-950">ADMIN</Badge>
+                )}
+                <Link to="/notifications" className="p-1.5 hover:bg-black/20 rounded-full relative transition-colors" onClick={clearSelectedRole}>
                   <Bell className="h-5 w-5" />
                   {unreadCount > 0 && (
                     <span className="absolute -right-1 -top-1 inline-flex min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] leading-4 text-white">
@@ -197,7 +207,7 @@ const RootLayoutContent = () => {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="bg-slate-900 border border-slate-800 text-white min-w-[160px] p-1 shadow-lg rounded-md z-50">
                     <DropdownMenuItem asChild>
-                      <Link to='/profile' className='w-full block px-3 py-2 text-sm hover:bg-slate-800 rounded cursor-pointer'>
+                      <Link to='/profile' className='w-full block px-3 py-2 text-sm hover:bg-slate-800 rounded cursor-pointer' onClick={clearSelectedRole}>
                         Mi perfil
                       </Link>
                     </DropdownMenuItem>
@@ -344,4 +354,4 @@ const RootLayout = () => {
   );
 };
 
-export const Route = createRootRoute({ component: RootLayout });
+export const Route = createRootRoute({ component: RootLayout, notFoundComponent: NotFoundPage });
